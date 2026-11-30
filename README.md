@@ -21,7 +21,7 @@ ESM only. TypeScript types are included.
 
 ### Read a file
 
-`read` takes the raw bytes of a file. It detects gzip, zlib or no compression, big- or little-endian byte order, and the 8-byte header of a Bedrock `level.dat`.
+`read` takes the raw bytes of a file. It detects gzip, zlib or no compression, big-endian, little-endian or Bedrock varint (network) byte order, and the 8-byte header of a Bedrock `level.dat`. Detection can mistake a very small varint file for big-endian, so pass `endian: "little-varint"` when you know the format.
 
 ```ts
 import { readFile } from "node:fs/promises";
@@ -178,7 +178,7 @@ if (raw.ok && check(raw.value, Player).ok) console.log("valid player file");
 | `compress(bytes, compression)` / `decompress(bytes, compression, { maxSize? })` | gzip, zlib or `"none"`. Async.                                                    |
 | `print(codec)`                                                                  | Print a codec as TypeScript source.                                               |
 
-`decode` and `encode` work on uncompressed NBT. Changing `endian` on a document converts it between Java (big-endian) and Bedrock (little-endian) byte order.
+`decode` and `encode` work on uncompressed NBT. Changing `endian` on a document converts it between Java (`"big"`), Bedrock (`"little"`) and Bedrock network (`"little-varint"`) byte order. In `"little-varint"`, ints, longs and every length are varints.
 
 ### Errors
 
@@ -191,7 +191,8 @@ if (raw.ok && check(raw.value, Player).ok) console.log("valid player file");
 | `TagMismatch`                                                                 | The data disagrees with the codec. Includes `expected` and `found`.                                            |
 | `MissingKey`, `UnknownKey`                                                    | A required key is absent, or a key isn't in the codec (on encode, or under `strict`).                          |
 | `TooDeep`                                                                     | Nesting goes past 512 levels.                                                                                  |
-| `OutOfRange`, `StringTooLong`                                                 | A number or string can't be written.                                                                           |
+| `InvalidVarint`                                                               | A varint is longer than its field allows (5 bytes for a 32-bit value, 10 for a 64-bit one), or doesn't fit it. |
+| `OutOfRange`, `StringTooLong`                                                 | A number or string can't be written. A string is too long past 65,535 bytes, or 4,294,967,295 in varint mode.  |
 | `UnknownFormat`, `CompressionFailed`                                          | The file isn't recognised, or decompression failed.                                                            |
 | `TooLarge`                                                                    | Decompressing would produce more than `maxSize` bytes: 256 MiB unless set, and `Infinity` turns the limit off. |
 
@@ -243,7 +244,7 @@ lectern-nbt is built around codecs, typed results and plain values. NBTify and p
 | gzip and zlib                                 | ✓           | ✓          | ✓                  |
 | Raw deflate                                   | ✗           | ✓          | ✗                  |
 | Bedrock `level.dat` header                    | ✓           | ✓          | read only          |
-| Bedrock network NBT (varints)                 | ✗           | ✓          | ✓                  |
+| Bedrock network NBT (varints)                 | ✓           | ✓          | ✓                  |
 | Nameless root (Java network NBT, 1.20.2+)     | ✗           | ✓          | ✓                  |
 | SNBT parse and stringify                      | ✗           | ✓          | ✗                  |
 | Ignore trailing bytes after the root          | ✗           | ✓          | ✓                  |
@@ -258,12 +259,12 @@ lectern-nbt is built around codecs, typed results and plain values. NBTify and p
 | Generate TypeScript from a file               | ✓           | ✗          | ✗                  |
 | Limit on decompressed size                    | ✓           | ✗          | ✗                  |
 
-Pick NBTify if you need SNBT, raw deflate or network NBT today. Pick prismarine-nbt for packet parsing in a ProtoDef-based protocol stack.
+Pick NBTify if you need SNBT or raw deflate today. Pick prismarine-nbt for packet parsing in a ProtoDef-based protocol stack.
 
 ## Roadmap
 
 - [ ] SNBT parse / stringify
-- [ ] Varint (network) NBT
+- [x] Varint (network) NBT
 - [ ] Nameless root (Java network NBT, 1.20.2+)
 - [ ] LevelDB values: several roots back to back (Bedrock chunk data)
 - [ ] Region files (.mca)
