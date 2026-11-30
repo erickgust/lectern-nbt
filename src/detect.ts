@@ -1,5 +1,6 @@
 import type { Compression, Endian } from "./codec.js";
 import { toBrand, type Int } from "./internal/brand.js";
+import { ReadFailure, cursor, uvarint32 } from "./internal/checks.js";
 import { isValidString } from "./internal/mutf8.js";
 import type { DetectError, Result } from "./result.js";
 
@@ -33,6 +34,38 @@ function plausible(bytes: Uint8Array, little: boolean): boolean {
   return plausibleString(bytes, end + 1, little) !== undefined;
 }
 
+function uvarintAt(bytes: Uint8Array, at: number): [value: number, end: number] | undefined {
+  try {
+    return [uvarint32(bytes, at), cursor];
+  } catch (error) {
+    if (error instanceof ReadFailure) return undefined;
+    throw error;
+  }
+}
+
+function plausibleVarintString(bytes: Uint8Array, at: number): number | undefined {
+  const length = uvarintAt(bytes, at);
+  if (length === undefined) return undefined;
+  const end = length[1] + length[0];
+  return end <= bytes.length && isValidString(bytes, length[1], end) ? end : undefined;
+}
+
+function plausibleVarint(bytes: Uint8Array): boolean {
+  const type = bytes[0];
+  if (type !== 9 && type !== 10) return false;
+  const end = plausibleVarintString(bytes, 1);
+  if (end === undefined) return false;
+  const first = bytes[end];
+  if (first === undefined || first > 12) return false;
+  if (type === 9) {
+    const length = uvarintAt(bytes, end + 1);
+    if (length === undefined) return false;
+    return length[0] % 2 === 0 && (first !== 0 || length[0] === 0);
+  }
+  if (first === 0) return end + 1 === bytes.length;
+  return plausibleVarintString(bytes, end + 1) !== undefined;
+}
+
 export function headerOf(bytes: Uint8Array): Int | undefined {
   if (bytes.length < 8) return undefined;
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -42,7 +75,8 @@ export function headerOf(bytes: Uint8Array): Int | undefined {
 
 export function endianOf(bytes: Uint8Array): Endian | undefined {
   if (plausible(bytes, false)) return "big";
-  return plausible(bytes, true) ? "little" : undefined;
+  if (plausible(bytes, true)) return "little";
+  return plausibleVarint(bytes) ? "little-varint" : undefined;
 }
 
 export function detect(bytes: Uint8Array): Result<Format, DetectError> {

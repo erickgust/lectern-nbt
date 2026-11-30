@@ -13,6 +13,7 @@ it.each([
   ["bigtest.nbt.gz", "Level", "big", "gzip"],
   ["Player-nan-value.dat", "", "big", "gzip"],
   ["level.dat", "", "little", "none"],
+  ["biome_definitions.le.nbt", "", "little-varint", "none"],
 ] as const)("reads %s like NBTify", async (name, rootName, endian, compression) => {
   const bytes = real(name);
   const file = ok(await read(bytes));
@@ -22,16 +23,19 @@ it.each([
   expect(check(ok(await decompress(bytes, compression)), { endian }).ok).toBe(true);
 });
 
-it.each(["hello_world.nbt", "bigtest.nbt", "bigtest.nbt.gz", "level.dat"])(
-  "writes %s back byte for byte",
-  async (name) => {
-    const bytes = real(name);
-    const file = ok(await read(bytes));
-    const original = ok(await decompress(bytes, file.compression));
-    const written = ok(await decompress(ok(await write(file)), file.compression));
-    expect(Buffer.from(written).equals(Buffer.from(original))).toBe(true);
-  },
-);
+it.each([
+  "hello_world.nbt",
+  "bigtest.nbt",
+  "bigtest.nbt.gz",
+  "level.dat",
+  "biome_definitions.le.nbt",
+])("writes %s back byte for byte", async (name) => {
+  const bytes = real(name);
+  const file = ok(await read(bytes));
+  const original = ok(await decompress(bytes, file.compression));
+  const written = ok(await decompress(ok(await write(file)), file.compression));
+  expect(Buffer.from(written).equals(Buffer.from(original))).toBe(true);
+});
 
 it("decodes every tag type in bigtest.nbt", async () => {
   const file = ok(await read(real("bigtest.nbt.gz")));
@@ -67,13 +71,6 @@ it("keeps a NaN double and writes an empty Byte list back as End", async () => {
   const changed = [...original.keys()].filter((i) => original[i] !== written[i]);
   expect(changed).toEqual([213]);
   expect([original[213], written[213]]).toEqual([1, 0]);
-});
-
-it("rejects Bedrock varint NBT as an unknown format", async () => {
-  expect(await read(real("biome_definitions.le.nbt"))).toEqual({
-    ok: false,
-    error: { kind: "UnknownFormat", path: [] },
-  });
 });
 
 const withHeader = (version: number, body: Uint8Array): Uint8Array => {

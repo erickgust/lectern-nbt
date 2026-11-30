@@ -39,7 +39,7 @@ export async function scenario(): Promise<string[]> {
   const expect = (label: string, condition: boolean): void => {
     if (!condition) failures.push(label);
   };
-  for (const endian of ["big", "little"] as const) {
+  for (const endian of ["big", "little", "little-varint"] as const) {
     const bytes = encode({ name: "", root, codec: Player, endian });
     if (!bytes.ok) {
       failures.push(`encode ${endian}: ${bytes.error.kind}`);

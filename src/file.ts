@@ -34,7 +34,9 @@ export async function read(
   const raw = await decompress(bytes, compression, options);
   if (!raw.ok) return raw;
   const storageVersion =
-    compression === "none" && endian !== "big" ? headerOf(raw.value) : undefined;
+    compression === "none" && (endian === undefined || endian === "little")
+      ? headerOf(raw.value)
+      : undefined;
   if (storageVersion !== undefined) {
     const doc = decodeWith(raw.value.subarray(8), codec, "little");
     if (!doc.ok) return doc;

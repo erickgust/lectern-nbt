@@ -2,7 +2,20 @@ import { readFileSync } from "node:fs";
 import { fc, test } from "@fast-check/vitest";
 import { Float32, Int16, Int32, Int8, read as nbtifyRead } from "nbtify";
 import { expect, it } from "vitest";
-import { check, compound, decode, encode, int, list, long, string, strict } from "../src/index.js";
+import {
+  check,
+  compound,
+  decode,
+  detect,
+  encode,
+  int,
+  list,
+  long,
+  read,
+  string,
+  strict,
+  write,
+} from "../src/index.js";
 import { locate } from "../src/internal/path.js";
 import { decoded, firstDifference, nbtify, ok, unwrap } from "./nbt.js";
 
@@ -34,12 +47,17 @@ const every = {
   compound: { a: new Int32(-1), b: {} },
 };
 
-it("decodes biome_definitions.le.nbt like NBTify and encodes it back", async () => {
-  const doc = decoded(biome, "little-varint");
+it("reads biome_definitions.le.nbt like NBTify", async () => {
+  const file = ok(await read(biome));
+  expect(file).toMatchObject({ endian: "little-varint", compression: "none" });
   const theirs = await nbtifyRead(biome, varint);
-  expect(firstDifference(doc.root, unwrap(theirs.data))).toBeUndefined();
+  expect(firstDifference(file.root, unwrap(theirs.data))).toBeUndefined();
   expect(check(biome, varint).ok).toBe(true);
-  expect(Buffer.from(ok(encode(doc))).equals(Buffer.from(biome))).toBe(true);
+});
+
+it("writes biome_definitions.le.nbt back byte for byte", async () => {
+  const written = ok(await write(ok(await read(biome))));
+  expect(Buffer.from(written).equals(Buffer.from(biome))).toBe(true);
 });
 
 it("decodes and encodes every tag type like NBTify", async () => {
@@ -80,6 +98,36 @@ it("writes strings longer than 65,535 bytes", () => {
   expect(encode({ ...doc, endian: "little" })).toMatchObject({
     ok: false,
     error: { kind: "StringTooLong" },
+  });
+});
+
+it("detects varint data and an empty varint compound", () => {
+  expect(detect(biome)).toEqual({
+    ok: true,
+    value: { compression: "none", endian: "little-varint" },
+  });
+  expect(detect(new Uint8Array([10, 0, 0]))).toEqual({
+    ok: true,
+    value: { compression: "none", endian: "little-varint" },
+  });
+  expect(decoded(new Uint8Array([10, 0, 0]), "little-varint").root).toEqual({});
+});
+
+it("detects a varint list root", () => {
+  const hello = [9, 5, 0x68, 0x65, 0x6c, 0x6c, 0x6f];
+  const format = { ok: true, value: { compression: "none", endian: "little-varint" } };
+  expect(detect(new Uint8Array([...hello, 1, 4, 1, 2]))).toEqual(format);
+  expect(detect(new Uint8Array([...hello, 0, 0]))).toEqual(format);
+  expect(detect(new Uint8Array([...hello, 1, 3, 1, 2]))).toMatchObject({ ok: false });
+  expect(detect(new Uint8Array([...hello, 0, 2]))).toMatchObject({ ok: false });
+});
+
+it("doesn't read a Bedrock level.dat header in varint mode", async () => {
+  const body = [10, 0, 0];
+  const bytes = new Uint8Array([10, 0, 0, 0, body.length, 0, 0, 0, ...body]);
+  expect(await read(bytes, { compression: "none", endian: "little-varint" })).toMatchObject({
+    ok: false,
+    error: { kind: "TrailingBytes", offset: 3 },
   });
 });
 
