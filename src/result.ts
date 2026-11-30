@@ -32,6 +32,7 @@ export type NbtError = Located &
     | { readonly kind: "TagMismatch"; readonly expected: TagName; readonly found: TagName }
     | { readonly kind: "MissingKey" }
     | { readonly kind: "UnknownKey" }
+    | { readonly kind: "InvalidVarint" }
     | { readonly kind: "TooDeep" }
     | { readonly kind: "OutOfRange"; readonly expected: TagName; readonly value: number | bigint }
     | { readonly kind: "StringTooLong" }
@@ -50,7 +51,8 @@ type DecodeKind =
   | "NegativeLength"
   | "TrailingBytes"
   | "InvalidString"
-  | "DuplicateKey";
+  | "DuplicateKey"
+  | "InvalidVarint";
 type EncodeKind = DataKind | "OutOfRange" | "StringTooLong";
 
 export type DecodeError = Kinds<DecodeKind>;

@@ -19,7 +19,8 @@ type Decode =
   | "NegativeLength"
   | "TrailingBytes"
   | "InvalidString"
-  | "DuplicateKey";
+  | "DuplicateKey"
+  | "InvalidVarint";
 type Encode = Data | "OutOfRange" | "StringTooLong";
 
 test("each error alias holds exactly its kinds", () => {

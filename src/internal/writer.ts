@@ -1,4 +1,4 @@
-import type { Codec, CompoundCodec, ListCodec, MixedListCodec } from "../codec.js";
+import type { Codec, CompoundCodec, Endian, ListCodec, MixedListCodec } from "../codec.js";
 import type { EncodeError, TagName } from "../result.js";
 import { HOST_LITTLE, MAX_DEPTH, TAG_NAMES, fieldIndex, type Indexes } from "./checks.js";
 
@@ -62,6 +62,15 @@ function integer(tag: number, max: number, value: unknown): number {
   return value;
 }
 
+function varintSize(value: number): number {
+  let size = 1;
+  while (value >= 0x80) {
+    value = Math.floor(value / 0x80);
+    size++;
+  }
+  return size;
+}
+
 function number(tag: number, value: unknown): number {
   if (typeof value !== "number") mismatch(tag, value);
   return value;
@@ -71,9 +80,15 @@ export function writeTree(
   name: unknown,
   root: unknown,
   rootCodec: Codec,
-  little: boolean,
+  endian: Endian,
 ): Uint8Array {
+  const little = endian !== "big";
+  const varint = endian === "little-varint";
+  const maxString = varint ? 0xffff_ffff : 0xffff;
   const swap = little !== HOST_LITTLE;
+  const int = varint ? varintInt : fixedInt;
+  const long = varint ? varintLong : fixedLong;
+  const prefix = varint ? varintPrefix : fixedPrefix;
   const indexes: Indexes = new Map();
   let bytes = new Uint8Array(1024);
   let view = new DataView(bytes.buffer);
@@ -90,11 +105,65 @@ export function writeTree(
     view = new DataView(next.buffer);
   }
 
+  function uvarint(value: number): void {
+    while (value >= 0x80) {
+      bytes[pos++] = (value & 0x7f) | 0x80;
+      value >>>= 7;
+    }
+    bytes[pos++] = value;
+  }
+
+  function fixedInt(value: number): void {
+    reserve(4);
+    view.setInt32(pos, value, little);
+    pos += 4;
+  }
+
+  function varintInt(value: number): void {
+    reserve(5);
+    uvarint(((value << 1) ^ (value >> 31)) >>> 0);
+  }
+
+  function fixedLong(value: bigint): void {
+    reserve(8);
+    view.setBigInt64(pos, value, little);
+    pos += 8;
+  }
+
+  function varintLong(value: bigint): void {
+    let u = BigInt.asUintN(64, (value << 1n) ^ (value >> 63n));
+    reserve(10);
+    if (u <= 0xffff_ffffn) {
+      uvarint(Number(u));
+      return;
+    }
+    while (u >= 0x80n) {
+      bytes[pos++] = Number(u & 0x7fn) | 0x80;
+      u >>= 7n;
+    }
+    bytes[pos++] = Number(u);
+  }
+
+  function fixedPrefix(start: number, size: number): void {
+    view.setUint16(start - 2, size, little);
+    pos = start + size;
+  }
+
+  function varintPrefix(start: number, size: number): void {
+    const width = varintSize(size);
+    const guess = start - pos;
+    if (width !== guess) bytes.copyWithin(pos + width, start, start + size);
+    uvarint(size);
+    pos += size;
+  }
+
   function string(value: unknown): void {
     if (typeof value !== "string") mismatch(8, value);
-    if (value.length > 0xffff) fail("StringTooLong");
-    reserve(2 + value.length * 3);
-    let at = pos + 2;
+    if (value.length > maxString) fail("StringTooLong");
+    const guess = varint ? varintSize(value.length) : 2;
+    reserve(5 + value.length * 3);
+    const start = pos + guess;
+    let at = start;
     for (let i = 0; i < value.length; i++) {
       const unit = value.charCodeAt(i);
       if (unit > 0 && unit < 0x80) {
@@ -108,17 +177,15 @@ export function writeTree(
         bytes[at++] = 0x80 | (unit & 0x3f);
       }
     }
-    const size = at - pos - 2;
-    if (size > 0xffff) fail("StringTooLong");
-    view.setUint16(pos, size, little);
-    pos = at;
+    const size = at - start;
+    if (size > maxString) fail("StringTooLong");
+    prefix(start, size);
   }
 
   function words(source: Int32Array, pairs: boolean): void {
     const count = pairs ? source.length / 2 : source.length;
-    reserve(4 + source.byteLength);
-    view.setInt32(pos, count, little);
-    pos += 4;
+    int(count);
+    reserve(source.byteLength);
     if (source.length === 0) {
       return;
     } else if (!swap) {
@@ -135,10 +202,9 @@ export function writeTree(
   }
 
   function header(type: number, length: number): void {
-    reserve(5);
-    bytes[pos] = type;
-    view.setInt32(pos + 1, length, little);
-    pos += 5;
+    reserve(1);
+    bytes[pos++] = type;
+    int(length);
   }
 
   function list(codec: ListCodec, value: readonly unknown[]): void {
@@ -224,16 +290,12 @@ export function writeTree(
         pos += 2;
         return;
       case 3:
-        reserve(4);
-        view.setInt32(pos, integer(3, 0x7fffffff, value), little);
-        pos += 4;
+        int(integer(3, 0x7fffffff, value));
         return;
       case 4:
         if (typeof value !== "bigint") mismatch(4, value);
         if (BigInt.asIntN(64, value) !== value) outOfRange(4, value);
-        reserve(8);
-        view.setBigInt64(pos, value, little);
-        pos += 8;
+        long(value);
         return;
       case 5: {
         const value32 = number(5, value);
@@ -252,12 +314,12 @@ export function writeTree(
         return;
       case 7:
         if (!(value instanceof Int8Array)) mismatch(7, value);
-        reserve(4 + value.length);
-        view.setInt32(pos, value.length, little);
+        int(value.length);
+        reserve(value.length);
         if (value.length > 0) {
-          bytes.set(new Uint8Array(value.buffer, value.byteOffset, value.length), pos + 4);
+          bytes.set(new Uint8Array(value.buffer, value.byteOffset, value.length), pos);
         }
-        pos += 4 + value.length;
+        pos += value.length;
         return;
       case 8:
         string(value);

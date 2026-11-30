@@ -67,7 +67,7 @@
       }
     },
     {
-      "files": ["src/internal/reader.ts"],
+      "files": ["src/internal/reader.ts", "src/internal/writer.ts"],
       "rules": {
         "eslint/max-lines": "off"
       }

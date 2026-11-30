@@ -32,12 +32,11 @@ export function decodeWith(
   expected: Codec | undefined,
   endian: Endian,
 ): Result<NbtDocument, DecodeError> {
-  const little = endian === "little";
   try {
-    const { name, root, codec } = readTree(bytes, little, expected);
+    const { name, root, codec } = readTree(bytes, endian, expected);
     return { ok: true, value: { name, root, codec, endian } };
   } catch (error) {
     if (!(error instanceof ReadFailure)) throw error;
-    return { ok: false, error: toError(error, locate(bytes, little, expected)?.path ?? []) };
+    return { ok: false, error: toError(error, locate(bytes, endian, expected)?.path ?? []) };
   }
 }

@@ -3,7 +3,7 @@ import { WriteFailure, writeTree } from "./internal/writer.js";
 import type { Result, ValidateError } from "./result.js";
 
 function assertConforms<C extends Codec>(value: unknown, codec: C): asserts value is Infer<C> {
-  writeTree("", value, codec, false);
+  writeTree("", value, codec, "big");
 }
 
 export function validate<C extends Codec>(

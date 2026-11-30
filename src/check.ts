@@ -16,6 +16,6 @@ export function check(
   second?: DecodeOptions,
 ): Result<undefined, DecodeError> {
   const { codec, options } = codecOrOptions(first, second);
-  const error = locate(bytes, options.endian === "little", codec);
+  const error = locate(bytes, options.endian ?? "big", codec);
   return error === undefined ? { ok: true, value: undefined } : { ok: false, error };
 }

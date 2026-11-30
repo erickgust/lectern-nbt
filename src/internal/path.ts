@@ -1,9 +1,10 @@
-import type { Codec, CompoundCodec, ListCodec, MixedListCodec } from "../codec.js";
+import type { Codec, CompoundCodec, Endian, ListCodec, MixedListCodec } from "../codec.js";
 import type { DecodeError } from "../result.js";
 import {
   MAX_DEPTH,
   ReadFailure,
   arrayLength,
+  cursor,
   entryTag,
   expectItem,
   expectTag,
@@ -15,11 +16,17 @@ import {
   stringAt,
   textAt,
   toError,
+  uvarint32,
+  varintArrayLength,
+  varintListHeader,
+  varintStringAt,
+  zigzag64,
   type Indexes,
 } from "./checks.js";
 import { isValidString } from "./mutf8.js";
 
 const FIXED_SIZE: readonly number[] = [0, 1, 2, 4, 8, 4, 8];
+const VARINT_SIZE: readonly number[] = [0, 1, 2, -1, -1, 4, 8];
 const ARRAY_SIZE: readonly number[] = [0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 4, 8];
 const LINEAR_KEYS = 16;
 const FNV_OFFSET = -0x7ee3623b;
@@ -38,10 +45,16 @@ function hashText(text: string): number {
 
 export function locate(
   bytes: Uint8Array,
-  little: boolean,
+  endian: Endian,
   expected?: Codec,
 ): DecodeError | undefined {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const little = endian !== "big";
+  const varint = endian === "little-varint";
+  const stringEnd = varint ? varintStringAt : stringAt;
+  const header = varint ? varintListHeader : listHeader;
+  const lengthOf = varint ? varintArrayLength : arrayLength;
+  const sizes = varint ? VARINT_SIZE : FIXED_SIZE;
   const indexes: Indexes = new Map();
   const steps: (string | number)[] = [];
   const hashes: number[] = [];
@@ -50,37 +63,52 @@ export function locate(
   let depth = 0;
 
   function string(): void {
-    const end = stringAt(bytes, view, pos, little);
-    if (!isValidString(bytes, pos + 2, end)) fail("InvalidString", pos);
+    const end = stringEnd(bytes, view, pos, little);
+    if (!isValidString(bytes, cursor, end)) fail("InvalidString", pos);
     pos = end;
   }
 
   function keyText(at: number): string {
-    return textAt(bytes, at, stringAt(bytes, view, at, little));
+    const end = stringEnd(bytes, view, at, little);
+    return textAt(bytes, at, cursor, end);
   }
 
   function key(): number {
-    const end = stringAt(bytes, view, pos, little);
+    const end = stringEnd(bytes, view, pos, little);
+    const start = cursor;
     let hash = FNV_OFFSET;
-    let i = pos + 2;
+    let i = start;
     for (; i < end; i++) {
       const b = bytes[i]!;
       if (b >= 0x80) break;
       hash = Math.imul(hash ^ b, FNV_PRIME);
     }
-    if (i < end) hash = hashText(textAt(bytes, pos, end));
+    if (i < end) hash = hashText(textAt(bytes, pos, start, end));
     pos = end;
     return hash;
   }
 
   function matches(at: number, text: string): boolean {
-    const length = view.getUint16(at, little);
-    if (length !== text.length) return false;
-    for (let i = 0; i < length; i++) {
-      const b = bytes[at + 2 + i]!;
+    const end = stringEnd(bytes, view, at, little);
+    const start = cursor;
+    if (end - start !== text.length) return false;
+    for (let i = 0; i < text.length; i++) {
+      const b = bytes[start + i]!;
       if (b >= 0x80 || b !== text.charCodeAt(i)) return false;
     }
     return true;
+  }
+
+  function skipFixed(type: number): void {
+    const size = sizes[type]!;
+    if (size >= 0) {
+      if (pos + size > bytes.length) fail("UnexpectedEnd", pos);
+      pos += size;
+    } else {
+      if (type === 3) uvarint32(bytes, pos);
+      else zigzag64(bytes, pos);
+      pos = cursor;
+    }
   }
 
   function distinctKeys(base: number, at: number): Set<string> {
@@ -115,7 +143,7 @@ export function locate(
   }
 
   function list(codec: ListCodec | MixedListCodec | undefined): void {
-    const length = listHeader(bytes, view, pos, little);
+    const length = header(bytes, view, pos, little);
     const type = bytes[pos]!;
     const item = codec !== undefined && "item" in codec ? codec.item : undefined;
     const items =
@@ -124,9 +152,17 @@ export function locate(
         : undefined;
     if (item !== undefined) expectItem(item, type, length, pos);
     for (const each of items ?? []) expectTag(each.tag, type, pos);
-    pos += 5;
+    pos = cursor;
+    if (type < 7 && sizes[type]! >= 0) {
+      pos += length * sizes[type]!;
+      return;
+    }
     if (type < 7) {
-      pos += length * FIXED_SIZE[type]!;
+      for (let i = 0; i < length; i++) {
+        steps.push(i);
+        skipFixed(type);
+        steps.pop();
+      }
       return;
     }
     for (let i = 0; i < length; i++) {
@@ -182,8 +218,7 @@ export function locate(
 
   function skip(type: number, codec: Codec | undefined): void {
     if (type < 7) {
-      if (pos + FIXED_SIZE[type]! > bytes.length) fail("UnexpectedEnd", pos);
-      pos += FIXED_SIZE[type]!;
+      skipFixed(type);
     } else if (type === 8) {
       string();
     } else if (type === 9 || type === 10) {
@@ -193,7 +228,8 @@ export function locate(
       depth--;
     } else {
       const size = ARRAY_SIZE[type]!;
-      pos += 4 + arrayLength(view, pos, size, little) * size;
+      const length = lengthOf(bytes, view, pos, size, little);
+      pos = cursor + length * size;
     }
   }
 

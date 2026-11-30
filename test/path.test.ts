@@ -34,6 +34,6 @@ test.prop([mutation])("decode errors match the path walker", ({ codec, writes, e
   const bytes = sample.slice(0, end);
   for (const [at, value] of writes) bytes[at] = value;
   const result = codec === undefined ? decode(bytes) : decode(bytes, codec);
-  const located = locate(bytes, false, codec);
+  const located = locate(bytes, "big", codec);
   expect(result.ok ? undefined : result.error).toEqual(located);
 });

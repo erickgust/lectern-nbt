@@ -1,9 +1,17 @@
-import type { Codec, CompoundCodec, ListCodec, MixedListCodec, NbtValue } from "../codec.js";
+import type {
+  Codec,
+  CompoundCodec,
+  Endian,
+  ListCodec,
+  MixedListCodec,
+  NbtValue,
+} from "../codec.js";
 import {
   HOST_LITTLE,
   MAX_DEPTH,
   ReadFailure,
   arrayLength,
+  cursor,
   entryTag,
   expectItem,
   expectTag,
@@ -14,6 +22,11 @@ import {
   rootTag,
   stringAt,
   textAt,
+  varintArrayLength,
+  varintListHeader,
+  varintStringAt,
+  zigzag32,
+  zigzag64,
   type Indexes,
 } from "./checks.js";
 import {
@@ -65,8 +78,15 @@ function assign(result: Record<string, NbtValue>, key: string, value: NbtValue):
   });
 }
 
-export function readTree(bytes: Uint8Array, little: boolean, expected?: Codec): Tree {
+export function readTree(bytes: Uint8Array, endian: Endian, expected?: Codec): Tree {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const little = endian !== "big";
+  const varint = endian === "little-varint";
+  const stringEnd = varint ? varintStringAt : stringAt;
+  const header = varint ? varintListHeader : listHeader;
+  const lengthOf = varint ? varintArrayLength : arrayLength;
+  const int = varint ? varintInt : fixedInt;
+  const long = varint ? varintLong : fixedLong;
   const swap = little !== HOST_LITTLE;
   const inference = createInference();
   const { root: emptyShape, find, add, compoundOf, listOf, listOfEach, resolve } = inference;
@@ -76,10 +96,40 @@ export function readTree(bytes: Uint8Array, little: boolean, expected?: Codec): 
   let codec: Codec = BYTE;
 
   function string(): string {
-    const end = stringAt(bytes, view, pos, little);
-    const text = textAt(bytes, pos, end);
+    const end = stringEnd(bytes, view, pos, little);
+    const text = textAt(bytes, pos, cursor, end);
     pos = end;
     return text;
+  }
+
+  function fixedInt(): number {
+    const value = view.getInt32(pos, little);
+    pos += 4;
+    return value;
+  }
+
+  function varintInt(): number {
+    const value = zigzag32(bytes, pos);
+    pos = cursor;
+    return value;
+  }
+
+  function fixedLong(): bigint {
+    const value = view.getBigInt64(pos, little);
+    pos += 8;
+    return value;
+  }
+
+  function varintLong(): bigint {
+    const value = zigzag64(bytes, pos);
+    pos = cursor;
+    return value;
+  }
+
+  function arrayLengthAt(size: number): number {
+    const length = lengthOf(bytes, view, pos, size, little);
+    pos = cursor;
+    return length;
   }
 
   function words(count: number, pairs: boolean): Int32Array<ArrayBuffer> {
@@ -99,9 +149,9 @@ export function readTree(bytes: Uint8Array, little: boolean, expected?: Codec): 
   }
 
   function list(): NbtValue[] {
-    const length = listHeader(bytes, view, pos, little);
+    const length = header(bytes, view, pos, little);
     const type = bytes[pos]!;
-    pos += 5;
+    pos = cursor;
     const items = new Array<NbtValue>(length);
     if (length === 0) {
       codec = EMPTY_LIST;
@@ -156,11 +206,11 @@ export function readTree(bytes: Uint8Array, little: boolean, expected?: Codec): 
   }
 
   function typedList(listCodec: ListCodec): NbtValue[] {
-    const length = listHeader(bytes, view, pos, little);
+    const length = header(bytes, view, pos, little);
     const type = bytes[pos]!;
     const item = listCodec.item;
     expectItem(item, type, length, pos);
-    pos += 5;
+    pos = cursor;
     const items = new Array<NbtValue>(length);
     if (type !== 9 && type !== 10) {
       for (let i = 0; i < length; i++) items[i] = payload(type);
@@ -181,11 +231,11 @@ export function readTree(bytes: Uint8Array, little: boolean, expected?: Codec): 
   }
 
   function typedItems(mixed: MixedListCodec): NbtValue[] {
-    const length = listHeader(bytes, view, pos, little);
+    const length = header(bytes, view, pos, little);
     if (length !== mixed.items.length) return list();
     const type = bytes[pos]!;
     for (const item of mixed.items) expectTag(item.tag, type, pos);
-    pos += 5;
+    pos = cursor;
     const items = new Array<NbtValue>(length);
     let codecs: Codec[] | undefined;
     for (let i = 0; i < length; i++) {
@@ -278,15 +328,11 @@ export function readTree(bytes: Uint8Array, little: boolean, expected?: Codec): 
       }
       case 3: {
         codec = INT;
-        const value = view.getInt32(pos, little);
-        pos += 4;
-        return toBrand<Int>(value);
+        return toBrand<Int>(int());
       }
       case 4: {
         codec = LONG;
-        const value = view.getBigInt64(pos, little);
-        pos += 8;
-        return toBrand<Long>(value);
+        return toBrand<Long>(long());
       }
       case 5: {
         codec = FLOAT;
@@ -302,8 +348,7 @@ export function readTree(bytes: Uint8Array, little: boolean, expected?: Codec): 
       }
       case 7: {
         codec = BYTE_ARRAY;
-        const length = arrayLength(view, pos, 1, little);
-        pos += 4;
+        const length = arrayLengthAt(1);
         const value = new Int8Array(copy(bytes, pos, pos + length));
         pos += length;
         return value;
@@ -318,14 +363,12 @@ export function readTree(bytes: Uint8Array, little: boolean, expected?: Codec): 
         return container(compound);
       case 11: {
         codec = INT_ARRAY;
-        const length = arrayLength(view, pos, 4, little);
-        pos += 4;
+        const length = arrayLengthAt(4);
         return words(length, false);
       }
       case 12: {
         codec = LONG_ARRAY;
-        const length = arrayLength(view, pos, 8, little);
-        pos += 4;
+        const length = arrayLengthAt(8);
         return new BigInt64Array(words(length * 2, true).buffer);
       }
       default:

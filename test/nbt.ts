@@ -4,6 +4,7 @@ import {
   decode,
   type Codec,
   type DecodeError,
+  type Endian,
   type NbtDocument,
   type Result,
 } from "../src/index.js";
@@ -13,10 +14,10 @@ export const fixtures: readonly string[] = ["entities", "chunks", "strings"];
 export const fixture = (name: string): Uint8Array =>
   new Uint8Array(readFileSync(new URL(`../bench/fixtures/${name}.nbt`, import.meta.url)));
 
-export const nbtify = (root: RootTagLike, endian: "big" | "little" = "big"): Promise<Uint8Array> =>
+export const nbtify = (root: RootTagLike, endian: Endian = "big"): Promise<Uint8Array> =>
   write(root, { rootName: "", endian, compression: null });
 
-export function decoded(bytes: Uint8Array, endian: "big" | "little" = "big"): NbtDocument {
+export function decoded(bytes: Uint8Array, endian: Endian = "big"): NbtDocument {
   const result = decode(bytes, { endian });
   if (!result.ok) throw new Error(`${result.error.kind} at ${result.error.offset ?? "?"}`);
   return result.value;
