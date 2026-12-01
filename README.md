@@ -184,17 +184,17 @@ if (raw.ok && check(raw.value, Player).ok) console.log("valid player file");
 
 `decode`, `check`, `encode`, `validate`, `detect` and `print` never throw, and `read`, `write`, `compress` and `decompress` never reject.
 
-| kind                                                                          | When                                                                                                           |
-| ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `UnexpectedEnd`, `BadTag`, `NegativeLength`, `TrailingBytes`, `InvalidString` | The bytes aren't valid NBT.                                                                                    |
-| `DuplicateKey`                                                                | A compound repeats a key.                                                                                      |
-| `TagMismatch`                                                                 | The data disagrees with the codec. Includes `expected` and `found`.                                            |
-| `MissingKey`, `UnknownKey`                                                    | A required key is absent, or a key isn't in the codec (on encode, or under `strict`).                          |
-| `TooDeep`                                                                     | Nesting goes past 512 levels.                                                                                  |
-| `InvalidVarint`                                                               | A varint is longer than its field allows (5 bytes for a 32-bit value, 10 for a 64-bit one), or doesn't fit it. |
-| `OutOfRange`, `StringTooLong`                                                 | A number or string can't be written. A string is too long past 65,535 bytes, or 4,294,967,295 in varint mode.  |
-| `UnknownFormat`, `CompressionFailed`                                          | The file isn't recognised, or decompression failed.                                                            |
-| `TooLarge`                                                                    | Decompressing would produce more than `maxSize` bytes: 256 MiB unless set, and `Infinity` turns the limit off. |
+| kind                                                                          | When                                                                                                                                                        |
+| ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `UnexpectedEnd`, `BadTag`, `NegativeLength`, `TrailingBytes`, `InvalidString` | The bytes aren't valid NBT.                                                                                                                                 |
+| `DuplicateKey`                                                                | A compound repeats a key.                                                                                                                                   |
+| `TagMismatch`                                                                 | The data disagrees with the codec. Includes `expected` and `found`.                                                                                         |
+| `MissingKey`, `UnknownKey`                                                    | A required key is absent, or a key isn't in the codec (on encode, or under `strict`).                                                                       |
+| `TooDeep`                                                                     | Nesting goes past 512 levels.                                                                                                                               |
+| `InvalidVarint`                                                               | A varint is longer than its field allows (5 bytes for a 32-bit value, 10 for a 64-bit one), or doesn't fit it.                                              |
+| `OutOfRange`, `StringTooLong`                                                 | A number or string can't be written. A string is too long past 65,535 bytes, or 4,294,967,295 in varint mode. `validate` always uses the 65,535-byte limit. |
+| `UnknownFormat`, `CompressionFailed`                                          | The file isn't recognised, or decompression failed.                                                                                                         |
+| `TooLarge`                                                                    | Decompressing would produce more than `maxSize` bytes: 256 MiB unless set, and `Infinity` turns the limit off.                                              |
 
 ### Limitations
 
@@ -259,7 +259,7 @@ lectern-nbt is built around codecs, typed results and plain values. NBTify and p
 | Generate TypeScript from a file               | ✓           | ✗          | ✗                  |
 | Limit on decompressed size                    | ✓           | ✗          | ✗                  |
 
-Pick NBTify if you need SNBT or raw deflate today. Pick prismarine-nbt for packet parsing in a ProtoDef-based protocol stack.
+Pick NBTify if you need SNBT, raw deflate or nameless-root (Java network) NBT today. Pick prismarine-nbt for packet parsing in a ProtoDef-based protocol stack.
 
 ## Roadmap
 
