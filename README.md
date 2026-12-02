@@ -153,6 +153,22 @@ const player = validate(event.data, Player);
 if (player.ok) console.log(player.value.Name);
 ```
 
+### Read and write SNBT
+
+SNBT is the text form of NBT, as in `{Count:1b,id:"minecraft:stone"}`. `parse` reads it into a root and its codec, the same pair `decode` gives. With a codec, it follows `decode`'s rules. `stringify` writes compact SNBT, with keys in codec order, and takes a document or a file as is:
+
+```ts
+import { encode, parse, stringify } from "lectern-nbt";
+
+const tree = parse('{Name:"Steve",Health:20f,XpLevel:3,Inventory:[]}');
+const player = parse('{Name:"Steve",Health:20f,XpLevel:3,Inventory:[]}', Player);
+
+const text = stringify(file.value);
+if (tree.ok) {
+  const bytes = encode({ ...tree.value, name: "", endian: "big" });
+}
+```
+
 ### Check bytes without decoding
 
 `check` walks the bytes and reports the same error `decode` would, without building any values. It is 4× to 60× faster than `decode`, depending on the file:
@@ -197,31 +213,38 @@ for (let at = 0; at < levelDbValue.length;) {
 | `validate(value, codec)`                                                        | Check a value you don't control against a codec, with `encode`'s rules.                     |
 | `detect(bytes)`                                                                 | Find the compression and byte order from the first bytes.                                   |
 | `compress(bytes, compression)` / `decompress(bytes, compression, { maxSize? })` | gzip, zlib or `"none"`. Async.                                                              |
+| `parse(text, codec?)`                                                           | Parse SNBT into a root and its codec. With a codec, follows `decode`'s rules.               |
+| `stringify({ root, codec })`                                                    | Write compact SNBT. Takes a document or file as is.                                         |
 | `print(codec)`                                                                  | Print a codec as TypeScript source.                                                         |
 
 `decode` and `encode` work on uncompressed NBT. Changing `endian` on a document converts it between Java (`"big"`), Bedrock (`"little"`) and Bedrock network (`"little-varint"`) byte order. In `"little-varint"`, ints, longs and every length are varints.
 
 ### Errors
 
-`decode`, `check`, `encode`, `validate`, `detect` and `print` never throw, and `read`, `write`, `compress` and `decompress` never reject.
+`decode`, `check`, `encode`, `validate`, `parse`, `stringify`, `detect` and `print` never throw, and `read`, `write`, `compress` and `decompress` never reject.
 
-| kind                                                                          | When                                                                                                                                                        |
-| ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `UnexpectedEnd`, `BadTag`, `NegativeLength`, `TrailingBytes`, `InvalidString` | The bytes aren't valid NBT. `decodeFirst` never returns `TrailingBytes`.                                                                                    |
-| `DuplicateKey`                                                                | A compound repeats a key.                                                                                                                                   |
-| `TagMismatch`                                                                 | The data disagrees with the codec. Includes `expected` and `found`.                                                                                         |
-| `MissingKey`, `UnknownKey`                                                    | A required key is absent, or a key isn't in the codec (on encode, or under `strict`).                                                                       |
-| `TooDeep`                                                                     | Nesting goes past 512 levels.                                                                                                                               |
-| `InvalidVarint`                                                               | A varint is longer than its field allows (5 bytes for a 32-bit value, 10 for a 64-bit one), or doesn't fit it.                                              |
-| `OutOfRange`, `StringTooLong`                                                 | A number or string can't be written. A string is too long past 65,535 bytes, or 4,294,967,295 in varint mode. `validate` always uses the 65,535-byte limit. |
-| `UnknownFormat`, `CompressionFailed`                                          | The file isn't recognised, or decompression failed.                                                                                                         |
-| `TooLarge`                                                                    | Decompressing would produce more than `maxSize` bytes: 256 MiB unless set, and `Infinity` turns the limit off.                                              |
+| kind                                                                          | When                                                                                                                                                                                                                                                     |
+| ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `UnexpectedEnd`, `BadTag`, `NegativeLength`, `TrailingBytes`, `InvalidString` | The bytes aren't valid NBT. `decodeFirst` never returns `TrailingBytes`.                                                                                                                                                                                 |
+| `InvalidSnbt`                                                                 | The text isn't valid SNBT. `offset` is the index in the text.                                                                                                                                                                                            |
+| `DuplicateKey`                                                                | A compound repeats a key.                                                                                                                                                                                                                                |
+| `TagMismatch`                                                                 | The data disagrees with the codec, or an SNBT list or array mixes types. Includes `expected` and `found`.                                                                                                                                                |
+| `MissingKey`, `UnknownKey`                                                    | A required key is absent, or a key isn't in the codec (on encode, or under `strict`).                                                                                                                                                                    |
+| `TooDeep`                                                                     | Nesting goes past 512 levels.                                                                                                                                                                                                                            |
+| `InvalidVarint`                                                               | A varint is longer than its field allows (5 bytes for a 32-bit value, 10 for a 64-bit one), or doesn't fit it.                                                                                                                                           |
+| `OutOfRange`, `StringTooLong`                                                 | A number or string can't be written, an SNBT number doesn't fit its type, or `stringify` meets a NaN or infinite float or double. A string is too long past 65,535 bytes, or 4,294,967,295 in varint mode. `validate` always uses the 65,535-byte limit. |
+| `UnknownFormat`, `CompressionFailed`                                          | The file isn't recognised, or decompression failed.                                                                                                                                                                                                      |
+| `TooLarge`                                                                    | Decompressing would produce more than `maxSize` bytes: 256 MiB unless set, and `Infinity` turns the limit off.                                                                                                                                           |
+
+Errors `parse` finds by checking against a codec have no `offset`.
 
 ### Limitations
 
 - Writing directly into a decoded typed array wraps out-of-range values silently, because TypeScript has no read-only typed arrays.
 - A float or double `NaN` may lose its payload bits in a round trip.
 - Round trips are byte-exact when the compounds in a list share key order and empty lists are End-typed, which is how Minecraft writes files. The data is always equal, but a list element whose keys were in another order comes back in the merged codec's order.
+- `parse` accepts the classic SNBT grammar plus the 1.21.5 string escapes. It rejects hex, binary and underscore numbers, signedness suffixes like `1ub`, `bool()` and `uuid()`, `\N{...}` escapes, and lists of mixed types.
+- `stringify` can't write NaN or infinite floats and doubles.
 - `print` can't keep the order of integer-like keys (`"0"`, `"12"`), because JavaScript orders them numerically in object literals.
 
 ## Benchmarks
@@ -267,7 +290,7 @@ lectern-nbt is built around codecs, typed results and plain values. NBTify and p
 | Bedrock `level.dat` header                    | ✓           | ✓          | read only          |
 | Bedrock network NBT (varints)                 | ✓           | ✓          | ✓                  |
 | Nameless root (Java network NBT, 1.20.2+)     | ✓           | ✓          | ✓                  |
-| SNBT parse and stringify                      | ✗           | ✓          | ✗                  |
+| SNBT parse and stringify                      | ✓           | ✓          | ✗                  |
 | Ignore trailing bytes after the root          | ✓           | ✓          | ✓                  |
 | ProtoDef types for packet parsers             | ✗           | ✗          | ✓                  |
 | Deep equality helper                          | ✗           | ✗          | ✓                  |
@@ -280,11 +303,11 @@ lectern-nbt is built around codecs, typed results and plain values. NBTify and p
 | Generate TypeScript from a file               | ✓           | ✗          | ✗                  |
 | Limit on decompressed size                    | ✓           | ✗          | ✗                  |
 
-Pick NBTify if you need SNBT or raw deflate today. Pick prismarine-nbt for packet parsing in a ProtoDef-based protocol stack.
+Pick NBTify if you need raw deflate today. Pick prismarine-nbt for packet parsing in a ProtoDef-based protocol stack.
 
 ## Roadmap
 
-- [ ] SNBT parse / stringify
+- [x] SNBT parse / stringify
 - [x] Varint (network) NBT
 - [x] Nameless root (Java network NBT, 1.20.2+)
 - [x] LevelDB values: several roots back to back (Bedrock chunk data)

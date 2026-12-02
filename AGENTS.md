@@ -4,8 +4,8 @@ A TypeScript library for reading and writing Minecraft's NBT format. ESM only, n
 
 ## Layout
 
-- `src/*.ts`: the public API (`decode`, `encode`, `check`, `read`, `write`, `detect`, `compress`, `decompress`, `validate`, `print`, codec builders, number constructors). `src/index.ts` is the only entry point.
-- `src/internal/`: the reader (`reader.ts`), writer (`writer.ts`), error-path walker (`path.ts`), codec inference (`infer.ts`), shared checks (`checks.ts`), MUTF-8 (`mutf8.ts`) and number brands (`brand.ts`).
+- `src/*.ts`: the public API (`decode`, `encode`, `check`, `read`, `write`, `detect`, `compress`, `decompress`, `validate`, `parse`, `stringify`, `print`, codec builders, number constructors). `src/index.ts` is the only entry point.
+- `src/internal/`: the reader (`reader.ts`), writer (`writer.ts`), error-path walker (`path.ts`), codec inference (`infer.ts`), shared checks (`checks.ts`), MUTF-8 (`mutf8.ts`) and number brands (`brand.ts`), and the SNBT parser (`snbt-parse.ts`) and printer (`snbt-stringify.ts`).
 - `test/*.test.ts`: unit tests (Node). `test/types/`: type tests. `test/smoke/`: one scenario run on Node, Firefox, Bun and Deno. `test/consumer/`: checks the built `.d.ts` with TypeScript 6. `test/fixtures/`: real NBT files from other tools, with sources and licenses in its README.
 - `bench/`: speed (`speed.bench.ts`), retained memory (`memory.ts`), the CI speed guard (`guard.ts`), and the synthetic fixtures in `bench/fixtures/`. Don't regenerate those fixtures; tests and the guard depend on their exact bytes.
 
@@ -37,7 +37,7 @@ Changes to `src/internal/reader.ts`, `writer.ts`, `path.ts` or `infer.ts` must k
 - No code comments. Names and structure carry the meaning.
 - No inline lint or type suppressions. A justified exception goes in `.oxlintrc.json` `overrides`, scoped to the file.
 - No type assertions (`as`) other than `as const`. The only exception is `toBrand` in `src/internal/brand.ts`. Non-null assertions (`!`) are allowed only in `src/internal/`.
-- Errors are values. `decode`, `check`, `encode`, `validate`, `detect` and `print` never throw; `read`, `write`, `compress` and `decompress` never reject. Only the number and array constructors throw, on values the caller chose.
+- Errors are values. `decode`, `check`, `encode`, `validate`, `parse`, `stringify`, `detect` and `print` never throw; `read`, `write`, `compress` and `decompress` never reject. Only the number and array constructors throw, on values the caller chose.
 - Each function's error type holds exactly the kinds it can return. A new error kind means updating the aliases in `src/result.ts`, `test/types/errors.test-d.ts` and the errors table in `README.md` together.
 - Codecs are plain data that survive `structuredClone` and `JSON.stringify`. No classes or functions inside them.
 - In tests, compare large trees with `firstDifference` from `test/nbt.ts`, never a deep-equality assertion. A failing deep equal on a big tree builds a huge diff and runs out of memory.
