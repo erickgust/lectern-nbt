@@ -21,7 +21,7 @@ ESM only. TypeScript types are included.
 
 ### Read a file
 
-`read` takes the raw bytes of a file. It detects gzip, zlib or no compression, big-endian, little-endian or Bedrock varint (network) byte order, and the 8-byte header of a Bedrock `level.dat`. Detection can mistake a very small varint file for big-endian, so pass `endian: "little-varint"` when you know the format.
+`read` takes the raw bytes of a file. It detects gzip, zlib or no compression, big-endian, little-endian or Bedrock varint (network) byte order, and the 8-byte header of a Bedrock `level.dat`. Raw deflate has no header to detect, so pass `compression: "deflate-raw"` for it. Detection can mistake a very small varint file for big-endian, so pass `endian: "little-varint"` when you know the format.
 
 ```ts
 import { readFile } from "node:fs/promises";
@@ -103,7 +103,7 @@ npx lectern-nbt check level.dat
 
 `infer` writes a TypeScript module with the codec and its `Infer` type. `snbt` prints the file as SNBT. `check` reads the file and says whether it is valid NBT.
 
-The format is detected. Pass `--endian big|little|little-varint` or `--compression gzip|zlib|none` to override it.
+The format is detected. Pass `--endian big|little|little-varint` or `--compression gzip|zlib|deflate-raw|none` to override it.
 
 The command needs Node 22+. The library itself stays dependency-free and browser-ready.
 
@@ -226,7 +226,7 @@ for (let at = 0; at < levelDbValue.length;) {
 | `check(bytes, codec?, { endian?, nameless? })`                                  | Check the structure without building values. Returns the same error as `decode`.            |
 | `validate(value, codec)`                                                        | Check a value you don't control against a codec, with `encode`'s rules.                     |
 | `detect(bytes)`                                                                 | Find the compression and byte order from the first bytes.                                   |
-| `compress(bytes, compression)` / `decompress(bytes, compression, { maxSize? })` | gzip, zlib or `"none"`. Async.                                                              |
+| `compress(bytes, compression)` / `decompress(bytes, compression, { maxSize? })` | gzip, zlib, raw deflate (`"deflate-raw"`) or `"none"`. Async.                               |
 | `parse(text, codec?)`                                                           | Parse SNBT into a root and its codec. With a codec, follows `decode`'s rules.               |
 | `stringify({ root, codec })`                                                    | Write compact SNBT. Takes a document or file as is.                                         |
 | `print(codec)`                                                                  | Print a codec as TypeScript source.                                                         |
@@ -300,7 +300,7 @@ lectern-nbt is built around codecs, typed results and plain values. NBTify and p
 | Java big-endian and Bedrock little-endian NBT | ✓           | ✓          | ✓                  |
 | Detect compression and byte order             | ✓           | ✓          | ✓                  |
 | gzip and zlib                                 | ✓           | ✓          | ✓                  |
-| Raw deflate                                   | ✗           | ✓          | ✗                  |
+| Raw deflate                                   | ✓           | ✓          | ✗                  |
 | Bedrock `level.dat` header                    | ✓           | ✓          | read only          |
 | Bedrock network NBT (varints)                 | ✓           | ✓          | ✓                  |
 | Nameless root (Java network NBT, 1.20.2+)     | ✓           | ✓          | ✓                  |
@@ -317,7 +317,7 @@ lectern-nbt is built around codecs, typed results and plain values. NBTify and p
 | Generate TypeScript from a file               | ✓           | ✗          | ✗                  |
 | Limit on decompressed size                    | ✓           | ✗          | ✗                  |
 
-Pick NBTify if you need raw deflate today. Pick prismarine-nbt for packet parsing in a ProtoDef-based protocol stack.
+Pick prismarine-nbt for packet parsing in a ProtoDef-based protocol stack.
 
 ## Roadmap
 
