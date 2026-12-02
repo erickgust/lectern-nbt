@@ -148,10 +148,8 @@ export interface NbtRoot<C extends Codec = Codec> {
   readonly codec: C;
 }
 
-export interface NbtDocument<C extends Codec = Codec> {
+export interface NbtDocument<C extends Codec = Codec> extends NbtRoot<C> {
   readonly name: string | undefined;
-  readonly root: NoInfer<Infer<C>>;
-  readonly codec: C;
   readonly endian: Endian;
 }
 
