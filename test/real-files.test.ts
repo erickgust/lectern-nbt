@@ -1,7 +1,16 @@
 import { readFileSync } from "node:fs";
 import { read as nbtifyRead } from "nbtify";
 import { expect, it } from "vitest";
-import { check, compound, decompress, double, list, read, write } from "../src/index.js";
+import {
+  check,
+  compound,
+  decompress,
+  double,
+  list,
+  read,
+  write,
+  type Compression,
+} from "../src/index.js";
 import { firstDifference, ok, unwrap } from "./nbt.js";
 
 const real = (name: string): Uint8Array =>
@@ -95,6 +104,24 @@ it("reads a Bedrock level.dat header like NBTify", async () => {
 it("writes a Bedrock level.dat header back byte for byte", async () => {
   const written = ok(await write(ok(await read(headered))));
   expect(Buffer.from(written).equals(Buffer.from(headered))).toBe(true);
+});
+
+it.each<Compression>(["gzip", "zlib"])(
+  "reads back a %s file with a Bedrock header",
+  async (compression) => {
+    const file = ok(await read(headered));
+    const again = ok(await read(ok(await write({ ...file, compression }))));
+    expect(again).toMatchObject({ endian: "little", compression, storageVersion: 10 });
+    expect(firstDifference(again.root, file.root)).toBeUndefined();
+  },
+);
+
+it("reads a Bedrock header inside raw deflate when the compression is given", async () => {
+  const file = ok(await read(headered));
+  const bytes = ok(await write({ ...file, compression: "deflate-raw" }));
+  const again = ok(await read(bytes, { compression: "deflate-raw" }));
+  expect(again.storageVersion).toBe(10);
+  expect(firstDifference(again.root, file.root)).toBeUndefined();
 });
 
 it("reads the header when uncompressed little-endian is forced", async () => {
