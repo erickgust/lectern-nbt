@@ -61,6 +61,7 @@ export type DecodeError = Kinds<DecodeKind>;
 export type DecodeFirstError = Kinds<DecodeFirstKind>;
 export type ReadError = Kinds<DecodeKind | "UnknownFormat" | "CompressionFailed" | "TooLarge">;
 export type ParseError = Kinds<ParseKind>;
+export type StringifyError = Kinds<DataKind | "OutOfRange">;
 export type EncodeError = Kinds<EncodeKind>;
 export type WriteError = Kinds<EncodeKind | "CompressionFailed">;
 export type ValidateError = Kinds<EncodeKind>;

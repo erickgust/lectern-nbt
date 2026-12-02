@@ -8,8 +8,10 @@ import {
   int,
   list,
   optional,
+  parse,
   print,
   string,
+  stringify,
   type Infer,
 } from "lectern-nbt";
 
@@ -36,6 +38,13 @@ const updated = {
 };
 const again = encode(updated);
 if (!again.ok) throw new Error(again.error.kind);
+
+const snbt = stringify(updated);
+if (!snbt.ok) throw new Error(snbt.error.kind);
+const reparsed = parse(snbt.value, updated.codec);
+if (!reparsed.ok) throw new Error(reparsed.error.kind);
+const glowing: number = reparsed.value.root.Glowing;
+void glowing;
 
 // @ts-expect-error
 const wrong: Player = { ...player, Health: 20 };

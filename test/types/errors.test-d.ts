@@ -9,6 +9,7 @@ import type {
   NbtError,
   ParseError,
   ReadError,
+  StringifyError,
   ValidateError,
   WriteError,
 } from "../../src/index.js";
@@ -37,6 +38,7 @@ test("each error alias holds exactly its kinds", () => {
   expectTypeOf<ParseError["kind"]>().toEqualTypeOf<
     Data | "InvalidSnbt" | "OutOfRange" | "DuplicateKey"
   >();
+  expectTypeOf<StringifyError["kind"]>().toEqualTypeOf<Data | "OutOfRange">();
   expectTypeOf<DetectError["kind"]>().toEqualTypeOf<"UnknownFormat">();
   expectTypeOf<CompressionError["kind"]>().toEqualTypeOf<"CompressionFailed">();
   expectTypeOf<DecompressError["kind"]>().toEqualTypeOf<"CompressionFailed" | "TooLarge">();

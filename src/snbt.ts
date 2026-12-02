@@ -1,8 +1,9 @@
 import { plain, type Codec, type NbtRoot } from "./codec.js";
 import { decodeWith } from "./decode.js";
 import { SnbtFailure, parseSnbt, type SnbtTree } from "./internal/snbt-parse.js";
-import { writeTree } from "./internal/writer.js";
-import type { DecodeError, ParseError, Result } from "./result.js";
+import { snbtOf } from "./internal/snbt-stringify.js";
+import { WriteFailure, writeTree } from "./internal/writer.js";
+import type { DecodeError, ParseError, Result, StringifyError } from "./result.js";
 
 function dataError(error: DecodeError): ParseError {
   if (error.kind === "TagMismatch") {
@@ -35,5 +36,17 @@ export function parse(text: string, codec?: Codec): Result<NbtRoot, ParseError> 
   } catch (error) {
     if (!(error instanceof SnbtFailure)) throw error;
     return { ok: false, error: error.error };
+  }
+}
+
+export function stringify<C extends Codec>(tree: NbtRoot<C>): Result<string, StringifyError> {
+  try {
+    writeTree(undefined, tree.root, tree.codec, "little-varint");
+    return { ok: true, value: snbtOf(tree.codec, tree.root) };
+  } catch (error) {
+    if (!(error instanceof WriteFailure)) throw error;
+    const failure = error.toError();
+    if (failure.kind === "StringTooLong") throw error;
+    return { ok: false, error: failure };
   }
 }
