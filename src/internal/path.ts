@@ -46,8 +46,8 @@ function hashText(text: string): number {
 export function locate(
   bytes: Uint8Array,
   endian: Endian,
-  expected?: Codec,
-  nameless: boolean = false,
+  expected: Codec | undefined,
+  nameless: boolean,
 ): DecodeFirstError | number {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const little = endian !== "big";

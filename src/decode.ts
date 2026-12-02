@@ -55,7 +55,7 @@ function decodeStart(
   bytes: Uint8Array,
   expected: Codec | undefined,
   endian: Endian,
-  nameless: boolean = false,
+  nameless: boolean,
 ): Result<Decoded, DecodeFirstError> {
   try {
     const { name, root, codec, end } = readTree(bytes, endian, expected, nameless);

@@ -82,8 +82,8 @@ function assign(result: Record<string, NbtValue>, key: string, value: NbtValue):
 export function readTree(
   bytes: Uint8Array,
   endian: Endian,
-  expected?: Codec,
-  nameless: boolean = false,
+  expected: Codec | undefined,
+  nameless: boolean,
 ): Tree {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const little = endian !== "big";
