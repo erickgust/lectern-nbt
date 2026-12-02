@@ -216,26 +216,26 @@ for (let at = 0; at < levelDbValue.length;) {
 
 ## API
 
-| Function                                                                        | What it does                                                                                |
-| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `read(bytes, codec?, { compression?, endian?, nameless?, maxSize? })`           | Detect, decompress and decode a whole file. Async.                                          |
-| `write(file)`                                                                   | Encode and compress a file with its own codec, byte order and compression. Async.           |
-| `decode(bytes, codec?, { endian?, nameless? })`                                 | Decode uncompressed bytes. Without a codec, infers one.                                     |
-| `decodeFirst(bytes, codec?, { endian?, nameless? })`                            | Decode the root at the start of the bytes. Returns the document and how many bytes it read. |
-| `encode(doc)`                                                                   | Encode a document with `doc.codec` and `doc.endian`.                                        |
-| `check(bytes, codec?, { endian?, nameless? })`                                  | Check the structure without building values. Returns the same error as `decode`.            |
-| `validate(value, codec)`                                                        | Check a value you don't control against a codec, with `encode`'s rules.                     |
-| `detect(bytes)`                                                                 | Find the compression and byte order from the first bytes.                                   |
-| `compress(bytes, compression)` / `decompress(bytes, compression, { maxSize? })` | gzip, zlib, raw deflate (`"deflate-raw"`) or `"none"`. Async.                               |
-| `parse(text, codec?)`                                                           | Parse SNBT into a root and its codec. With a codec, follows `decode`'s rules.               |
-| `stringify({ root, codec })`                                                    | Write compact SNBT. Takes a document or file as is.                                         |
-| `print(codec)`                                                                  | Print a codec as TypeScript source.                                                         |
+| Function                                                                        | What it does                                                                                                                                                                                   |
+| ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `read(bytes, codec?, { compression?, endian?, nameless?, maxSize? })`           | Detect, decompress and decode a whole file. Async.                                                                                                                                             |
+| `write(file)`                                                                   | Encode and compress a file with its own codec, byte order and compression. Async.                                                                                                              |
+| `decode(bytes, codec?, { endian?, nameless? })`                                 | Decode uncompressed bytes. Without a codec, infers one.                                                                                                                                        |
+| `decodeFirst(bytes, codec?, { endian?, nameless? })`                            | Decode the root at the start of the bytes. Returns the document and how many bytes it read.                                                                                                    |
+| `encode(doc)`                                                                   | Encode a document with `doc.codec` and `doc.endian`.                                                                                                                                           |
+| `check(bytes, codec?, { endian?, nameless? })`                                  | Check the structure without building values. Returns the same error as `decode`.                                                                                                               |
+| `validate(value, codec)`                                                        | Check a value you don't control against a codec, with `encode`'s rules.                                                                                                                        |
+| `detect(bytes)`                                                                 | Find the compression and byte order from the first bytes. For gzip and zlib it reports `"big"` and no `storageVersion`, because it doesn't decompress. `read` checks both after decompressing. |
+| `compress(bytes, compression)` / `decompress(bytes, compression, { maxSize? })` | gzip, zlib, raw deflate (`"deflate-raw"`) or `"none"`. Async.                                                                                                                                  |
+| `parse(text, codec?)`                                                           | Parse SNBT into a root and its codec. With a codec, follows `decode`'s rules.                                                                                                                  |
+| `stringify({ root, codec })`                                                    | Write compact SNBT. Takes a document or file as is.                                                                                                                                            |
+| `print(codec)`                                                                  | Print a codec as TypeScript source.                                                                                                                                                            |
 
 `decode` and `encode` work on uncompressed NBT. Changing `endian` on a document converts it between Java (`"big"`), Bedrock (`"little"`) and Bedrock network (`"little-varint"`) byte order. In `"little-varint"`, ints, longs and every length are varints.
 
 ### Errors
 
-`decode`, `check`, `encode`, `validate`, `parse`, `stringify`, `detect` and `print` never throw, and `read`, `write`, `compress` and `decompress` never reject.
+`decode`, `decodeFirst`, `check`, `encode`, `validate`, `parse`, `stringify`, `detect` and `print` never throw, and `read`, `write`, `compress` and `decompress` never reject.
 
 | kind                                                                          | When                                                                                                                                                                                                                                                     |
 | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -260,6 +260,7 @@ Errors `parse` finds by checking against a codec have no `offset`.
 - `parse` accepts the classic SNBT grammar plus the 1.21.5 string escapes. It rejects hex, binary and underscore numbers, signedness suffixes like `1ub`, `bool()` and `uuid()`, `\N{...}` escapes, and lists of mixed types.
 - `stringify` can't write NaN or infinite floats and doubles.
 - `print` can't keep the order of integer-like keys (`"0"`, `"12"`), because JavaScript orders them numerically in object literals.
+- `validate`, `encode`, `write` and `stringify` read compound fields as ordinary properties. A getter or Proxy that throws makes them throw, or makes `write` reject. Pass them plain objects.
 
 ## Benchmarks
 
