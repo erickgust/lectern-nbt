@@ -6,6 +6,7 @@ A TypeScript library for reading and writing Minecraft's NBT format. ESM only, n
 
 - `src/*.ts`: the public API (`decode`, `encode`, `check`, `read`, `write`, `detect`, `compress`, `decompress`, `validate`, `parse`, `stringify`, `print`, codec builders, number constructors). `src/index.ts` is the only entry point.
 - `src/internal/`: the reader (`reader.ts`), writer (`writer.ts`), error-path walker (`path.ts`), codec inference (`infer.ts`), shared checks (`checks.ts`), MUTF-8 (`mutf8.ts`) and number brands (`brand.ts`), and the SNBT parser (`snbt-parse.ts`) and printer (`snbt-stringify.ts`).
+- `src/cli/`: the `lectern-nbt` command (Node only). `tsconfig.build.json` excludes it and `tsconfig.cli.json` compiles it, so the library never sees Node types.
 - `test/*.test.ts`: unit tests (Node). `test/types/`: type tests. `test/smoke/`: one scenario run on Node, Firefox, Bun and Deno. `test/consumer/`: checks the built `.d.ts` with TypeScript 6. `test/fixtures/`: real NBT files from other tools, with sources and licenses in its README.
 - `bench/`: speed (`speed.bench.ts`), retained memory (`memory.ts`), the CI speed guard (`guard.ts`), and the synthetic fixtures in `bench/fixtures/`. Don't regenerate those fixtures; tests and the guard depend on their exact bytes.
 

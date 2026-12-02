@@ -93,6 +93,20 @@ if (doc.ok) console.log(print(doc.value.codec));
 
 `print` returns TypeScript source you can paste into your project and edit, for example to mark keys `optional`.
 
+### Use it from the command line
+
+```sh
+npx lectern-nbt infer level.dat > level.ts
+npx lectern-nbt snbt level.dat
+npx lectern-nbt check level.dat
+```
+
+`infer` writes a TypeScript module with the codec and its `Infer` type. `snbt` prints the file as SNBT. `check` reads the file and says whether it is valid NBT.
+
+The format is detected. Pass `--endian big|little|little-varint` or `--compression gzip|zlib|none` to override it.
+
+The command needs Node 22+. The library itself stays dependency-free and browser-ready.
+
 ### Edit and write back
 
 Number leaves double as checked constructors: `int(5)`, `float(20)`, `long(5n)`, `double.of(0, 70, 0)`. `int(7.5)` is a compile error and `byte(300)` throws a `RangeError`. The array leaves build typed arrays with every element checked: `intArray(1, 2, 3)` and `intArray.from(iterable)`.
@@ -314,4 +328,4 @@ Pick NBTify if you need raw deflate today. Pick prismarine-nbt for packet parsin
 - [ ] Region files (.mca)
 - [ ] pick: schema-guided read that skips unrequested fields (fast, lossy, not writable back)
 - [ ] oneOf codec (fields whose tag changed across Minecraft versions)
-- [ ] CLI: `lectern-nbt infer level.dat > level.ts`
+- [x] CLI: `lectern-nbt infer level.dat > level.ts`
