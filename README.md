@@ -169,7 +169,7 @@ if (player.ok) console.log(player.value.Name);
 
 ### Read and write SNBT
 
-SNBT is the text form of NBT, as in `{Count:1b,id:"minecraft:stone"}`. `parse` reads it into a root and its codec, the same pair `decode` gives. With a codec, it follows `decode`'s rules. `stringify` writes compact SNBT, with keys in codec order, and takes a document or a file as is:
+SNBT is the text form of NBT, as in `{Count:1b,id:"minecraft:stone"}`. `parse` reads it into a root and its codec, the same pair `decode` gives. With a codec, it follows `decode`'s rules. `stringify` writes compact SNBT, with keys in codec order, and takes a document or a file as is. Pass `{ space: 2 }` to indent it, as with `JSON.stringify`:
 
 ```ts
 import { encode, parse, stringify } from "lectern-nbt";
@@ -178,6 +178,7 @@ const tree = parse('{Name:"Steve",Health:20f,XpLevel:3,Inventory:[]}');
 const item = parse('{id:"minecraft:stone",Count:64b}', Item);
 
 const text = stringify(file.value);
+const pretty = stringify(file.value, { space: 2 });
 if (tree.ok) {
   const bytes = encode({ ...tree.value, name: "", endian: "big" });
 }
@@ -228,7 +229,7 @@ for (let at = 0; at < levelDbValue.length;) {
 | `detect(bytes)`                                                                 | Find the compression and byte order from the first bytes. For gzip and zlib it reports `"big"` and no `storageVersion`, because it doesn't decompress. `read` checks both after decompressing. |
 | `compress(bytes, compression)` / `decompress(bytes, compression, { maxSize? })` | gzip, zlib, raw deflate (`"deflate-raw"`) or `"none"`. Async.                                                                                                                                  |
 | `parse(text, codec?)`                                                           | Parse SNBT into a root and its codec. With a codec, follows `decode`'s rules.                                                                                                                  |
-| `stringify({ root, codec })`                                                    | Write compact SNBT. Takes a document or file as is.                                                                                                                                            |
+| `stringify({ root, codec }, { space? })`                                        | Write SNBT, compact unless `space` is set. Takes a document or file as is.                                                                                                                     |
 | `print(codec)`                                                                  | Print a codec as TypeScript source.                                                                                                                                                            |
 
 `decode` and `encode` work on uncompressed NBT. Changing `endian` on a document converts it between Java (`"big"`), Bedrock (`"little"`) and Bedrock network (`"little-varint"`) byte order. In `"little-varint"`, ints, longs and every length are varints.
