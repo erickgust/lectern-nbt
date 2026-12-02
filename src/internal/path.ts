@@ -1,5 +1,5 @@
 import type { Codec, CompoundCodec, Endian, ListCodec, MixedListCodec } from "../codec.js";
-import type { DecodeError } from "../result.js";
+import type { DecodeFirstError } from "../result.js";
 import {
   MAX_DEPTH,
   ReadFailure,
@@ -47,7 +47,7 @@ export function locate(
   bytes: Uint8Array,
   endian: Endian,
   expected?: Codec,
-): DecodeError | undefined {
+): DecodeFirstError | number {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const little = endian !== "big";
   const varint = endian === "little-varint";
@@ -239,8 +239,7 @@ export function locate(
     pos = 1;
     string();
     skip(type, expected);
-    if (pos !== bytes.length) fail("TrailingBytes", pos);
-    return undefined;
+    return pos;
   } catch (error) {
     const failure = error instanceof RangeError ? new ReadFailure("UnexpectedEnd", pos) : error;
     if (!(failure instanceof ReadFailure)) throw failure;

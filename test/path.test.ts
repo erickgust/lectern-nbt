@@ -1,8 +1,7 @@
 import { fc, test } from "@fast-check/vitest";
 import { Float32, Int16, Int8 } from "nbtify";
 import { expect } from "vitest";
-import { decode, strict } from "../src/index.js";
-import { locate } from "../src/internal/path.js";
+import { check, decode, strict } from "../src/index.js";
 import { decoded, nbtify } from "./nbt.js";
 
 const sample = await nbtify({
@@ -34,6 +33,6 @@ test.prop([mutation])("decode errors match the path walker", ({ codec, writes, e
   const bytes = sample.slice(0, end);
   for (const [at, value] of writes) bytes[at] = value;
   const result = codec === undefined ? decode(bytes) : decode(bytes, codec);
-  const located = locate(bytes, "big", codec);
-  expect(result.ok ? undefined : result.error).toEqual(located);
+  const checked = codec === undefined ? check(bytes) : check(bytes, codec);
+  expect(result.ok ? undefined : result.error).toEqual(checked.ok ? undefined : checked.error);
 });

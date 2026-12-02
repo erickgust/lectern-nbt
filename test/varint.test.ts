@@ -16,7 +16,6 @@ import {
   strict,
   write,
 } from "../src/index.js";
-import { locate } from "../src/internal/path.js";
 import { decoded, firstDifference, nbtify, ok, unwrap } from "./nbt.js";
 
 const biome = new Uint8Array(
@@ -204,7 +203,8 @@ test.prop([
   const bytes = sample.slice(0, end);
   for (const [at, value] of writes) bytes[at] = value;
   const result = codec === undefined ? decode(bytes, varint) : decode(bytes, codec, varint);
-  expect(result.ok ? undefined : result.error).toEqual(locate(bytes, "little-varint", codec));
+  const checked = codec === undefined ? check(bytes, varint) : check(bytes, codec, varint);
+  expect(result.ok ? undefined : result.error).toEqual(checked.ok ? undefined : checked.error);
 });
 
 it("decodes varint with a codec", () => {

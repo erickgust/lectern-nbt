@@ -1,12 +1,11 @@
 import type { Codec, CompoundCodec } from "../codec.js";
-import type { DecodeError, Path, TagName } from "../result.js";
+import type { DecodeError, DecodeFirstError, Path, TagName } from "../result.js";
 import { decodeString } from "./mutf8.js";
 
 export type ReadKind =
   | "UnexpectedEnd"
   | "BadTag"
   | "NegativeLength"
-  | "TrailingBytes"
   | "InvalidString"
   | "DuplicateKey"
   | "TooDeep"
@@ -48,7 +47,11 @@ export const TAG_NAMES: readonly TagName[] = [
   "longArray",
 ];
 
-export function toError(failure: ReadFailure, path: Path): DecodeError {
+export function trailingBytes(offset: number): DecodeError {
+  return { kind: "TrailingBytes", offset, path: [] };
+}
+
+export function toError(failure: ReadFailure, path: Path): DecodeFirstError {
   const { kind, offset } = failure;
   if (kind !== "TagMismatch") return { kind, offset, path };
   const expected = TAG_NAMES[failure.expected]!;

@@ -44,18 +44,19 @@ export type NbtError = Located &
 type Kinds<K extends NbtError["kind"]> = Extract<NbtError, { readonly kind: K }>;
 
 type DataKind = "TagMismatch" | "MissingKey" | "UnknownKey" | "TooDeep";
-type DecodeKind =
+type DecodeFirstKind =
   | DataKind
   | "UnexpectedEnd"
   | "BadTag"
   | "NegativeLength"
-  | "TrailingBytes"
   | "InvalidString"
   | "DuplicateKey"
   | "InvalidVarint";
+type DecodeKind = DecodeFirstKind | "TrailingBytes";
 type EncodeKind = DataKind | "OutOfRange" | "StringTooLong";
 
 export type DecodeError = Kinds<DecodeKind>;
+export type DecodeFirstError = Kinds<DecodeFirstKind>;
 export type ReadError = Kinds<DecodeKind | "UnknownFormat" | "CompressionFailed" | "TooLarge">;
 export type EncodeError = Kinds<EncodeKind>;
 export type WriteError = Kinds<EncodeKind | "CompressionFailed">;

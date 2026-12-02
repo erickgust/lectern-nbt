@@ -57,6 +57,7 @@ export interface Tree {
   readonly name: string;
   readonly root: NbtValue;
   readonly codec: Codec;
+  readonly end: number;
 }
 
 function swap32(x: number): number {
@@ -382,8 +383,7 @@ export function readTree(bytes: Uint8Array, endian: Endian, expected?: Codec): T
     pos = 1;
     const name = string();
     const root = expected === undefined ? payload(type) : typed(type, expected);
-    if (pos !== bytes.length) fail("TrailingBytes", pos);
-    return { name, root, codec };
+    return { name, root, codec, end: pos };
   } catch (error) {
     if (error instanceof RangeError) throw new ReadFailure("UnexpectedEnd", pos);
     throw error;
