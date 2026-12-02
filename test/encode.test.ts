@@ -1,6 +1,6 @@
 import { fc, test } from "@fast-check/vitest";
 import { MUtf8Encoder } from "mutf-8";
-import { Float32, Int16, Int32, Int8, read, type RootTagLike, type Tag } from "nbtify";
+import { Float32, Int16, Int8, read } from "nbtify";
 import { expect, it } from "vitest";
 import {
   byte,
@@ -30,6 +30,7 @@ import {
   named,
   nbtify,
   root,
+  rootOf,
   unwrap,
   utf,
 } from "./nbt.js";
@@ -217,31 +218,6 @@ test.prop([
   expect(encoded(document(string, text))).toEqual(new Uint8Array([...header, ...bytes]));
 });
 
-const long64 = fc.bigInt({ min: -(2n ** 63n), max: 2n ** 63n - 1n });
-const leaves: fc.Arbitrary<Tag>[] = [
-  fc.integer({ min: -128, max: 127 }).map((n) => new Int8(n)),
-  fc.integer({ min: -32_768, max: 32_767 }).map((n) => new Int16(n)),
-  fc.integer().map((n) => new Int32(n)),
-  long64,
-  fc.float({ noNaN: true }).map((n) => new Float32(n)),
-  fc.double({ noNaN: true }),
-  fc.string(),
-  fc.array(fc.integer({ min: -128, max: 127 })).map((n) => Int8Array.from(n)),
-  fc.array(fc.integer()).map((n) => Int32Array.from(n)),
-  fc.array(long64).map((n) => BigInt64Array.from(n)),
-];
-const lists = (items: readonly fc.Arbitrary<Tag>[]): fc.Arbitrary<Tag>[] =>
-  items.map((item) => fc.array(item, { maxLength: 4 }));
-
-function tree(depth: number, key: fc.Arbitrary<string>): fc.Arbitrary<Tag> {
-  if (depth === 0) return fc.oneof(...leaves, ...lists(leaves));
-  const record: fc.Arbitrary<Tag> = fc.dictionary(key, tree(depth - 1, key), { maxKeys: 4 });
-  const items = [...leaves, record, ...lists(leaves)];
-  return fc.oneof(...items, ...lists(items));
-}
-
-const rootOf = (key: fc.Arbitrary<string>): fc.Arbitrary<RootTagLike> =>
-  fc.dictionary(key, tree(2, key), { maxKeys: 6 });
 const rootTag = rootOf(fc.string());
 
 test.prop([rootOf(fc.string().filter((key) => key !== "__proto__"))])(
