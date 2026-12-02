@@ -33,6 +33,24 @@ export function decode(
   return decodeWith(bytes, expected, options.endian ?? "big", options.nameless === true);
 }
 
+export function decodeFirst<C extends Codec>(
+  bytes: Uint8Array,
+  codec: C,
+  options?: DecodeOptions,
+): Result<Decoded<C>, DecodeFirstError>;
+export function decodeFirst(
+  bytes: Uint8Array,
+  options?: DecodeOptions,
+): Result<Decoded, DecodeFirstError>;
+export function decodeFirst(
+  bytes: Uint8Array,
+  first?: Codec | DecodeOptions,
+  second?: DecodeOptions,
+): Result<Decoded, DecodeFirstError> {
+  const { codec, options } = codecOrOptions(first, second);
+  return decodeStart(bytes, codec, options.endian ?? "big", options.nameless === true);
+}
+
 function decodeStart(
   bytes: Uint8Array,
   expected: Codec | undefined,

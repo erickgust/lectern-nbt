@@ -4,6 +4,7 @@ import {
   byteArray,
   compound,
   decode,
+  decodeFirst,
   double,
   encode,
   extend,
@@ -20,6 +21,8 @@ import {
   type Byte,
   type Codec,
   type DecodeError,
+  type DecodeFirstError,
+  type Decoded,
   type EncodeError,
   type Double,
   type Float,
@@ -153,6 +156,17 @@ test("decode takes its document type from the codec", () => {
   >();
   // @ts-expect-error
   decode(bytes, { endain: "little" });
+});
+
+test("decodeFirst takes its document type from the codec", () => {
+  const bytes = new Uint8Array();
+  expectTypeOf(decodeFirst(bytes, Player)).toEqualTypeOf<
+    Result<Decoded<typeof Player>, DecodeFirstError>
+  >();
+  expectTypeOf(decodeFirst(bytes, { nameless: true })).toEqualTypeOf<
+    Result<Decoded, DecodeFirstError>
+  >();
+  expectTypeOf<NbtDocument["name"]>().toEqualTypeOf<string | undefined>();
 });
 
 test("a file's storageVersion is an optional Int", () => {

@@ -2,6 +2,7 @@ import { expectTypeOf, test } from "vitest";
 import type {
   CompressionError,
   DecodeError,
+  DecodeFirstError,
   DecompressError,
   DetectError,
   EncodeError,
@@ -25,6 +26,7 @@ type Encode = Data | "OutOfRange" | "StringTooLong";
 
 test("each error alias holds exactly its kinds", () => {
   expectTypeOf<DecodeError["kind"]>().toEqualTypeOf<Decode>();
+  expectTypeOf<DecodeFirstError["kind"]>().toEqualTypeOf<Exclude<Decode, "TrailingBytes">>();
   expectTypeOf<ReadError["kind"]>().toEqualTypeOf<
     Decode | "UnknownFormat" | "CompressionFailed" | "TooLarge"
   >();
