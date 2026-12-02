@@ -11,6 +11,9 @@
     "typescript"
   ],
   "license": "MIT",
+  "bin": {
+    "lectern-nbt": "./dist/cli/main.js"
+  },
   "files": [
     "dist"
   ],
@@ -25,7 +28,7 @@
   },
   "scripts": {
     "prepare": "lefthook install",
-    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "build": "rm -rf dist && tsc -p tsconfig.build.json && tsc -p tsconfig.cli.json",
     "prepack": "bun run build",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint --type-aware --deny-warnings --report-unused-disable-directives",

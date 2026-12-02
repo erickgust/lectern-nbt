@@ -1,7 +1,7 @@
 {
   "extends": "./tsconfig.json",
   "include": ["src"],
-  "exclude": ["test", "bench"],
+  "exclude": ["test", "bench", "src/cli"],
   "compilerOptions": {
     "outDir": "dist",
     "rootDir": "src",
