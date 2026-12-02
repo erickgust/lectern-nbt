@@ -161,7 +161,7 @@ SNBT is the text form of NBT, as in `{Count:1b,id:"minecraft:stone"}`. `parse` r
 import { encode, parse, stringify } from "lectern-nbt";
 
 const tree = parse('{Name:"Steve",Health:20f,XpLevel:3,Inventory:[]}');
-const player = parse('{Name:"Steve",Health:20f,XpLevel:3,Inventory:[]}', Player);
+const item = parse('{id:"minecraft:stone",Count:64b}', Item);
 
 const text = stringify(file.value);
 if (tree.ok) {
