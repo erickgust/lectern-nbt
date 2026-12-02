@@ -40,7 +40,7 @@ const bytes = new Uint8Array(await (await fetch("level.dat")).arrayBuffer());
 const file = await read(bytes);
 ```
 
-`root` holds the data, `name` the root tag's name, and `codec` the shape of the data. `endian` and `compression` record how the file was stored, so `write` can put it back the same way.
+`root` holds the data, `name` the root tag's name (`undefined` for a nameless root), and `codec` the shape of the data. `endian` and `compression` record how the file was stored, so `write` can put it back the same way.
 
 ### Describe the shape with a codec
 
@@ -164,19 +164,40 @@ const raw = await decompress(bytes, "gzip");
 if (raw.ok && check(raw.value, Player).ok) console.log("valid player file");
 ```
 
+### Decode network NBT and several roots
+
+Java network NBT (1.20.2+) has no root name, so pass `nameless: true`. `encode` writes no name when `name` is `undefined`. `detect` and `read` can't recognise nameless NBT.
+
+`decodeFirst` decodes the root at the start of the bytes and returns how many bytes it read, for NBT inside a packet or Bedrock LevelDB values that hold several roots.
+
+```ts
+import { decode, decodeFirst, type NbtDocument } from "lectern-nbt";
+
+const item = decode(packetNbt, { nameless: true });
+
+const roots: NbtDocument[] = [];
+for (let at = 0; at < levelDbValue.length;) {
+  const next = decodeFirst(levelDbValue.subarray(at), { endian: "little" });
+  if (!next.ok) throw new Error(next.error.kind);
+  roots.push(next.value.doc);
+  at += next.value.length;
+}
+```
+
 ## API
 
-| Function                                                                        | What it does                                                                      |
-| ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `read(bytes, codec?, { compression?, endian?, maxSize? })`                      | Detect, decompress and decode a whole file. Async.                                |
-| `write(file)`                                                                   | Encode and compress a file with its own codec, byte order and compression. Async. |
-| `decode(bytes, codec?, { endian? })`                                            | Decode uncompressed bytes. Without a codec, infers one.                           |
-| `encode(doc)`                                                                   | Encode a document with `doc.codec` and `doc.endian`.                              |
-| `check(bytes, codec?, { endian? })`                                             | Check the structure without building values. Returns the same error as `decode`.  |
-| `validate(value, codec)`                                                        | Check a value you don't control against a codec, with `encode`'s rules.           |
-| `detect(bytes)`                                                                 | Find the compression and byte order from the first bytes.                         |
-| `compress(bytes, compression)` / `decompress(bytes, compression, { maxSize? })` | gzip, zlib or `"none"`. Async.                                                    |
-| `print(codec)`                                                                  | Print a codec as TypeScript source.                                               |
+| Function                                                                        | What it does                                                                                |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `read(bytes, codec?, { compression?, endian?, maxSize? })`                      | Detect, decompress and decode a whole file. Async.                                          |
+| `write(file)`                                                                   | Encode and compress a file with its own codec, byte order and compression. Async.           |
+| `decode(bytes, codec?, { endian?, nameless? })`                                 | Decode uncompressed bytes. Without a codec, infers one.                                     |
+| `decodeFirst(bytes, codec?, { endian?, nameless? })`                            | Decode the root at the start of the bytes. Returns the document and how many bytes it read. |
+| `encode(doc)`                                                                   | Encode a document with `doc.codec` and `doc.endian`.                                        |
+| `check(bytes, codec?, { endian?, nameless? })`                                  | Check the structure without building values. Returns the same error as `decode`.            |
+| `validate(value, codec)`                                                        | Check a value you don't control against a codec, with `encode`'s rules.                     |
+| `detect(bytes)`                                                                 | Find the compression and byte order from the first bytes.                                   |
+| `compress(bytes, compression)` / `decompress(bytes, compression, { maxSize? })` | gzip, zlib or `"none"`. Async.                                                              |
+| `print(codec)`                                                                  | Print a codec as TypeScript source.                                                         |
 
 `decode` and `encode` work on uncompressed NBT. Changing `endian` on a document converts it between Java (`"big"`), Bedrock (`"little"`) and Bedrock network (`"little-varint"`) byte order. In `"little-varint"`, ints, longs and every length are varints.
 
@@ -186,7 +207,7 @@ if (raw.ok && check(raw.value, Player).ok) console.log("valid player file");
 
 | kind                                                                          | When                                                                                                                                                        |
 | ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `UnexpectedEnd`, `BadTag`, `NegativeLength`, `TrailingBytes`, `InvalidString` | The bytes aren't valid NBT.                                                                                                                                 |
+| `UnexpectedEnd`, `BadTag`, `NegativeLength`, `TrailingBytes`, `InvalidString` | The bytes aren't valid NBT. `decodeFirst` never returns `TrailingBytes`.                                                                                    |
 | `DuplicateKey`                                                                | A compound repeats a key.                                                                                                                                   |
 | `TagMismatch`                                                                 | The data disagrees with the codec. Includes `expected` and `found`.                                                                                         |
 | `MissingKey`, `UnknownKey`                                                    | A required key is absent, or a key isn't in the codec (on encode, or under `strict`).                                                                       |
@@ -245,9 +266,9 @@ lectern-nbt is built around codecs, typed results and plain values. NBTify and p
 | Raw deflate                                   | ✗           | ✓          | ✗                  |
 | Bedrock `level.dat` header                    | ✓           | ✓          | read only          |
 | Bedrock network NBT (varints)                 | ✓           | ✓          | ✓                  |
-| Nameless root (Java network NBT, 1.20.2+)     | ✗           | ✓          | ✓                  |
+| Nameless root (Java network NBT, 1.20.2+)     | ✓           | ✓          | ✓                  |
 | SNBT parse and stringify                      | ✗           | ✓          | ✗                  |
-| Ignore trailing bytes after the root          | ✗           | ✓          | ✓                  |
+| Ignore trailing bytes after the root          | ✓           | ✓          | ✓                  |
 | ProtoDef types for packet parsers             | ✗           | ✗          | ✓                  |
 | Deep equality helper                          | ✗           | ✗          | ✓                  |
 | Browsers without a bundler setup              | ✓           | ✓          | ✗                  |
@@ -259,14 +280,14 @@ lectern-nbt is built around codecs, typed results and plain values. NBTify and p
 | Generate TypeScript from a file               | ✓           | ✗          | ✗                  |
 | Limit on decompressed size                    | ✓           | ✗          | ✗                  |
 
-Pick NBTify if you need SNBT, raw deflate or nameless-root (Java network) NBT today. Pick prismarine-nbt for packet parsing in a ProtoDef-based protocol stack.
+Pick NBTify if you need SNBT or raw deflate today. Pick prismarine-nbt for packet parsing in a ProtoDef-based protocol stack.
 
 ## Roadmap
 
 - [ ] SNBT parse / stringify
 - [x] Varint (network) NBT
-- [ ] Nameless root (Java network NBT, 1.20.2+)
-- [ ] LevelDB values: several roots back to back (Bedrock chunk data)
+- [x] Nameless root (Java network NBT, 1.20.2+)
+- [x] LevelDB values: several roots back to back (Bedrock chunk data)
 - [ ] Region files (.mca)
 - [ ] pick: schema-guided read that skips unrequested fields (fast, lossy, not writable back)
 - [ ] oneOf codec (fields whose tag changed across Minecraft versions)
