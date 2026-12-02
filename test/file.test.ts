@@ -14,12 +14,20 @@ import {
   string,
   write,
   type Compression,
+  type Endian,
   type Int,
   type NbtFile,
+  type ReadOptions,
 } from "../src/index.js";
 import { firstDifference, fixture, ok } from "./nbt.js";
 
 const entities = fixture("entities");
+
+const Item = compound({ id: string, Count: byte });
+const item = { id: "minecraft:stone", Count: byte(1) };
+
+const writeNameless = async (endian: Endian, compression: Compression): Promise<Uint8Array> =>
+  ok(await write({ name: undefined, root: item, codec: Item, endian, compression }));
 
 it.each<Compression>(["gzip", "zlib", "none"])(
   "round-trips %s through compress and decompress",
@@ -126,7 +134,66 @@ it("rejects a storageVersion outside the int range", async () => {
   });
 });
 
+const compressions: readonly Compression[] = ["gzip", "zlib", "none"];
+const endians: readonly Endian[] = ["big", "little", "little-varint"];
+
+it.each(
+  compressions.flatMap((compression) =>
+    endians.map((endian): [Compression, Endian] => [compression, endian]),
+  ),
+)("round-trips a nameless %s %s file", async (compression, endian) => {
+  const bytes = await writeNameless(endian, compression);
+  const file = ok(await read(bytes, { nameless: true, endian }));
+  expect(file).toMatchObject({ name: undefined, endian, compression });
+  expect(file.name).toBeUndefined();
+  expect(firstDifference(file.root, item)).toBeUndefined();
+  const again = ok(await read(ok(await write(file)), { nameless: true, endian }));
+  expect(firstDifference(again.root, item)).toBeUndefined();
+});
+
+it.each<Compression>(["gzip", "none"])(
+  "reads a nameless %s file as big-endian by default",
+  async (compression) => {
+    const file = ok(await read(await writeNameless("big", compression), { nameless: true }));
+    expect(file).toMatchObject({ endian: "big", compression });
+    expect(firstDifference(file.root, item)).toBeUndefined();
+  },
+);
+
+it("reads a nameless file with a codec", async () => {
+  const file = ok(await read(await writeNameless("big", "gzip"), Item, { nameless: true }));
+  expect(file.root.Count).toBe(1);
+});
+
+it("reads a nameless file with an explicit compression", async () => {
+  const bytes = await writeNameless("big", "gzip");
+  const file = ok(await read(bytes, { nameless: true, compression: "gzip" }));
+  expect(file.compression).toBe("gzip");
+});
+
+it.each<[string, ReadOptions]>([
+  ["omitted", {}],
+  ["false", { nameless: false }],
+])("does not read nameless files when nameless is %s", async (_name, options) => {
+  const bytes = await writeNameless("big", "gzip");
+  expect((await read(bytes, options)).ok).toBe(false);
+});
+
+it("still reads named files when nameless is false", async () => {
+  const bytes = ok(
+    await write({ name: "", root: item, codec: Item, endian: "big", compression: "none" }),
+  );
+  const file = ok(await read(bytes, { nameless: false }));
+  expect(file.name).toBe("");
+});
+
+it("reports a truncated nameless file as an error", async () => {
+  const result = await read(new Uint8Array([10, 1]), { nameless: true });
+  expect(result).toMatchObject({ ok: false, error: { kind: "UnexpectedEnd" } });
+});
+
 test.prop([fc.uint8Array({ maxLength: 64 })])("never rejects", async (bytes) => {
+  expect(typeof (await read(bytes, { nameless: true })).ok).toBe("boolean");
   expect(typeof (await read(bytes)).ok).toBe("boolean");
   expect(typeof (await read(new Uint8Array([0x1f, 0x8b, ...bytes]))).ok).toBe("boolean");
   expect(typeof (await decompress(bytes, "zlib")).ok).toBe("boolean");

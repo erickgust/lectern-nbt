@@ -79,14 +79,16 @@ export function endianOf(bytes: Uint8Array): Endian | undefined {
   return plausibleVarint(bytes) ? "little-varint" : undefined;
 }
 
-export function detect(bytes: Uint8Array): Result<Format, DetectError> {
-  if (bytes[0] === 0x1f && bytes[1] === 0x8b) {
-    return { ok: true, value: { compression: "gzip", endian: "big" } };
-  }
+export function compressionOf(bytes: Uint8Array): "gzip" | "zlib" | undefined {
+  if (bytes[0] === 0x1f && bytes[1] === 0x8b) return "gzip";
   const flags = bytes[1];
-  if (bytes[0] === 0x78 && flags !== undefined && (0x7800 + flags) % 31 === 0) {
-    return { ok: true, value: { compression: "zlib", endian: "big" } };
-  }
+  if (bytes[0] === 0x78 && flags !== undefined && (0x7800 + flags) % 31 === 0) return "zlib";
+  return undefined;
+}
+
+export function detect(bytes: Uint8Array): Result<Format, DetectError> {
+  const compression = compressionOf(bytes);
+  if (compression !== undefined) return { ok: true, value: { compression, endian: "big" } };
   const storageVersion = headerOf(bytes);
   if (storageVersion !== undefined) {
     return { ok: true, value: { compression: "none", endian: "little", storageVersion } };

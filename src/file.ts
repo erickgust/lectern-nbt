@@ -1,7 +1,7 @@
 import type { Codec, Compression, Endian, NbtFile } from "./codec.js";
 import { compress, decompress } from "./compression.js";
 import { decodeWith } from "./decode.js";
-import { detect, endianOf, headerOf } from "./detect.js";
+import { compressionOf, detect, endianOf, headerOf } from "./detect.js";
 import { encode } from "./encode.js";
 import { codecOrOptions } from "./internal/overload.js";
 import type { ReadError, Result, WriteError } from "./result.js";
@@ -9,7 +9,21 @@ import type { ReadError, Result, WriteError } from "./result.js";
 export interface ReadOptions {
   readonly compression?: Compression;
   readonly endian?: Endian;
+  readonly nameless?: boolean;
   readonly maxSize?: number;
+}
+
+async function readNameless(
+  bytes: Uint8Array,
+  codec: Codec | undefined,
+  options: Partial<ReadOptions>,
+): Promise<Result<NbtFile, ReadError>> {
+  const compression = options.compression ?? compressionOf(bytes) ?? "none";
+  const raw = await decompress(bytes, compression, options);
+  if (!raw.ok) return raw;
+  const doc = decodeWith(raw.value, codec, options.endian ?? "big", true);
+  if (!doc.ok) return doc;
+  return { ok: true, value: { ...doc.value, compression } };
 }
 
 export function read<C extends Codec>(
@@ -24,6 +38,7 @@ export async function read(
   second?: ReadOptions,
 ): Promise<Result<NbtFile, ReadError>> {
   const { codec, options } = codecOrOptions(first, second);
+  if (options.nameless === true) return readNameless(bytes, codec, options);
   let { compression, endian } = options;
   if (compression === undefined) {
     const format = detect(bytes);
