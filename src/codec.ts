@@ -144,7 +144,7 @@ export type Endian = "big" | "little" | "little-varint";
 export type Compression = "gzip" | "zlib" | "none";
 
 export interface NbtDocument<C extends Codec = Codec> {
-  readonly name: string;
+  readonly name: string | undefined;
   readonly root: NoInfer<Infer<C>>;
   readonly codec: C;
   readonly endian: Endian;

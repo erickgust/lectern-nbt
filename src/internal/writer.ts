@@ -354,7 +354,7 @@ export function writeTree(
 
   reserve(1);
   bytes[pos++] = rootCodec.tag;
-  string(name);
+  if (name !== undefined) string(name);
   payload(rootCodec, root);
   return bytes.slice(0, pos);
 }

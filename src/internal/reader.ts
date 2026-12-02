@@ -54,7 +54,7 @@ import {
 } from "./infer.js";
 
 export interface Tree {
-  readonly name: string;
+  readonly name: string | undefined;
   readonly root: NbtValue;
   readonly codec: Codec;
   readonly end: number;
@@ -79,7 +79,12 @@ function assign(result: Record<string, NbtValue>, key: string, value: NbtValue):
   });
 }
 
-export function readTree(bytes: Uint8Array, endian: Endian, expected?: Codec): Tree {
+export function readTree(
+  bytes: Uint8Array,
+  endian: Endian,
+  expected?: Codec,
+  nameless: boolean = false,
+): Tree {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const little = endian !== "big";
   const varint = endian === "little-varint";
@@ -381,7 +386,7 @@ export function readTree(bytes: Uint8Array, endian: Endian, expected?: Codec): T
     const type = rootTag(bytes);
     if (expected !== undefined) expectTag(expected.tag, type, 0);
     pos = 1;
-    const name = string();
+    const name = nameless ? undefined : string();
     const root = expected === undefined ? payload(type) : typed(type, expected);
     return { name, root, codec, end: pos };
   } catch (error) {

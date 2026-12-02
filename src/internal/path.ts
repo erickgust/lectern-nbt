@@ -47,6 +47,7 @@ export function locate(
   bytes: Uint8Array,
   endian: Endian,
   expected?: Codec,
+  nameless: boolean = false,
 ): DecodeFirstError | number {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const little = endian !== "big";
@@ -237,7 +238,7 @@ export function locate(
     const type = rootTag(bytes);
     if (expected !== undefined) expectTag(expected.tag, type, 0);
     pos = 1;
-    string();
+    if (!nameless) string();
     skip(type, expected);
     return pos;
   } catch (error) {

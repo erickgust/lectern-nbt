@@ -17,7 +17,7 @@ export function check(
   second?: DecodeOptions,
 ): Result<undefined, DecodeError> {
   const { codec, options } = codecOrOptions(first, second);
-  const located = locate(bytes, options.endian ?? "big", codec);
+  const located = locate(bytes, options.endian ?? "big", codec, options.nameless === true);
   if (typeof located !== "number") return { ok: false, error: located };
   return located === bytes.length
     ? { ok: true, value: undefined }
