@@ -33,6 +33,7 @@ export type NbtError = Located &
     | { readonly kind: "MissingKey" }
     | { readonly kind: "UnknownKey" }
     | { readonly kind: "InvalidVarint" }
+    | { readonly kind: "InvalidSnbt" }
     | { readonly kind: "TooDeep" }
     | { readonly kind: "OutOfRange"; readonly expected: TagName; readonly value: number | bigint }
     | { readonly kind: "StringTooLong" }
@@ -53,11 +54,13 @@ type DecodeFirstKind =
   | "DuplicateKey"
   | "InvalidVarint";
 type DecodeKind = DecodeFirstKind | "TrailingBytes";
+type ParseKind = DataKind | "InvalidSnbt" | "OutOfRange" | "DuplicateKey";
 type EncodeKind = DataKind | "OutOfRange" | "StringTooLong";
 
 export type DecodeError = Kinds<DecodeKind>;
 export type DecodeFirstError = Kinds<DecodeFirstKind>;
 export type ReadError = Kinds<DecodeKind | "UnknownFormat" | "CompressionFailed" | "TooLarge">;
+export type ParseError = Kinds<ParseKind>;
 export type EncodeError = Kinds<EncodeKind>;
 export type WriteError = Kinds<EncodeKind | "CompressionFailed">;
 export type ValidateError = Kinds<EncodeKind>;

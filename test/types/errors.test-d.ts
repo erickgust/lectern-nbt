@@ -7,6 +7,7 @@ import type {
   DetectError,
   EncodeError,
   NbtError,
+  ParseError,
   ReadError,
   ValidateError,
   WriteError,
@@ -33,11 +34,14 @@ test("each error alias holds exactly its kinds", () => {
   expectTypeOf<EncodeError["kind"]>().toEqualTypeOf<Encode>();
   expectTypeOf<WriteError["kind"]>().toEqualTypeOf<Encode | "CompressionFailed">();
   expectTypeOf<ValidateError["kind"]>().toEqualTypeOf<Encode>();
+  expectTypeOf<ParseError["kind"]>().toEqualTypeOf<
+    Data | "InvalidSnbt" | "OutOfRange" | "DuplicateKey"
+  >();
   expectTypeOf<DetectError["kind"]>().toEqualTypeOf<"UnknownFormat">();
   expectTypeOf<CompressionError["kind"]>().toEqualTypeOf<"CompressionFailed">();
   expectTypeOf<DecompressError["kind"]>().toEqualTypeOf<"CompressionFailed" | "TooLarge">();
   expectTypeOf<NbtError["kind"]>().toEqualTypeOf<
-    Decode | Encode | "UnknownFormat" | "CompressionFailed" | "TooLarge"
+    Decode | Encode | "InvalidSnbt" | "UnknownFormat" | "CompressionFailed" | "TooLarge"
   >();
 });
 

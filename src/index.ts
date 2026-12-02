@@ -9,6 +9,7 @@ export { detect, type Format } from "./detect.js";
 export { encode } from "./encode.js";
 export { read, write, type ReadOptions } from "./file.js";
 export { print } from "./print.js";
+export { parse } from "./snbt.js";
 export { validate } from "./validate.js";
 export {
   byte,

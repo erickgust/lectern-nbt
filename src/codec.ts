@@ -143,6 +143,11 @@ export type Infer<C> = [Codec] extends [C] ? NbtValue : InferCodec<C>;
 export type Endian = "big" | "little" | "little-varint";
 export type Compression = "gzip" | "zlib" | "none";
 
+export interface NbtRoot<C extends Codec = Codec> {
+  readonly root: NoInfer<Infer<C>>;
+  readonly codec: C;
+}
+
 export interface NbtDocument<C extends Codec = Codec> {
   readonly name: string | undefined;
   readonly root: NoInfer<Infer<C>>;
