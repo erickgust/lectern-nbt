@@ -26,3 +26,11 @@ test("stringify takes a root that matches its codec", () => {
   // @ts-expect-error
   stringify({ root: { id: "a", Count: 1 }, codec: Item });
 });
+
+test("stringify takes a space option", () => {
+  const tree = { root: { id: "a", Count: byte(1) }, codec: Item };
+  expectTypeOf(stringify(tree, { space: 2 })).toEqualTypeOf<Result<string, StringifyError>>();
+  expectTypeOf(stringify(tree, { space: "\t" })).toEqualTypeOf<Result<string, StringifyError>>();
+  // @ts-expect-error
+  stringify(tree, { space: true });
+});

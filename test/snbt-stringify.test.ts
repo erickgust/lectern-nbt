@@ -88,9 +88,13 @@ it("reports values that cannot be written", () => {
 });
 
 const entities = decoded(fixture("entities")).codec;
-test.prop([fc.anything()])("never throws on any value", (value) => {
-  expect(typeof stringify(loose(entities, value)).ok).toBe("boolean");
-});
+test.prop([fc.anything(), fc.oneof(fc.integer(), fc.double(), fc.string())])(
+  "never throws on any value",
+  (value, space) => {
+    expect(typeof stringify(loose(entities, value)).ok).toBe("boolean");
+    expect(typeof stringify(loose(entities, value), { space }).ok).toBe("boolean");
+  },
+);
 
 it.each(fixtures)("round-trips the %s fixture", (name) => {
   const doc = decoded(fixture(name));
@@ -118,3 +122,66 @@ it("cannot write the NaN in Player-nan-value.dat", async () => {
 test.prop([rootOf(fc.string())])("round-trips random trees", async (value) => {
   expect(roundTripProblem(decoded(await nbtify(value)))).toBeUndefined();
 });
+
+const sample = '{a:1b,l:[1,2],c:[{x:1},{y:"z"}],e:{},el:[],arr:[I;1,2],n:{m:{}},ll:[[1],[]]}';
+
+it("indents with space like NBTify", () => {
+  expect(ok(stringify(ok(parse(sample)), { space: 2 }))).toBe(
+    [
+      "{",
+      "  a: 1b,",
+      "  l: [1, 2],",
+      "  c: [",
+      "    {",
+      "      x: 1",
+      "    },",
+      "    {",
+      '      y: "z"',
+      "    }",
+      "  ],",
+      "  e: {},",
+      "  el: [],",
+      "  arr: [I;1,2],",
+      "  n: {",
+      "    m: {}",
+      "  },",
+      "  ll: [",
+      "    [1],",
+      "    []",
+      "  ]",
+      "}",
+    ].join("\n"),
+  );
+});
+
+it.each([0, -3, Number.NaN, 0.9, ""])("writes compact SNBT for space %s", (space) => {
+  expect(ok(stringify(ok(parse(sample)), { space }))).toBe(sample);
+});
+
+it("clamps space like JSON.stringify", () => {
+  const tree = ok(parse("{a:1}"));
+  expect(ok(stringify(tree, { space: 25 }))).toBe(`{\n${" ".repeat(10)}a: 1\n}`);
+  expect(ok(stringify(tree, { space: 2.7 }))).toBe("{\n  a: 1\n}");
+  expect(ok(stringify(tree, { space: "\t" }))).toBe("{\n\ta: 1\n}");
+  expect(ok(stringify(tree, { space: "abcdefghijkl" }))).toBe("{\nabcdefghija: 1\n}");
+});
+
+it("leaves a non-container root alone", () => {
+  expect(ok(stringify({ root: byte(1), codec: byte }, { space: 2 }))).toBe("1b");
+});
+
+it.each(fixtures)("parses the indented %s fixture back", (name) => {
+  const doc = decoded(fixture(name));
+  const compact = ok(stringify(doc));
+  expect(ok(stringify(ok(parse(ok(stringify(doc, { space: 2 }))))))).toBe(compact);
+});
+
+test.prop([rootOf(fc.string()), fc.constantFrom<number | string>(1, 4, "\t", "  ")])(
+  "parses indented random trees back",
+  async (value, space) => {
+    const doc = decoded(await nbtify(value));
+    const compact = stringify(doc);
+    if (!compact.ok) return;
+    expect(ok(stringify(ok(parse(ok(stringify(doc, { space }))))))).toBe(compact.value);
+  },
+);

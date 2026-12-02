@@ -3,6 +3,19 @@ import { WriteFailure } from "./writer.js";
 
 const BARE_KEY = /^[0-9A-Za-z_.+-]+$/u;
 const SPECIAL = /["\\]/gu;
+const BLOCK_ITEMS: ReadonlySet<number> = new Set([7, 9, 10, 11, 12]);
+
+function block(
+  open: string,
+  close: string,
+  parts: readonly string[],
+  space: string,
+  indent: string,
+): string {
+  if (parts.length === 0 || space === "") return `${open}${parts.join(",")}${close}`;
+  const inner = indent + space;
+  return `${open}\n${inner}${parts.join(`,\n${inner}`)}\n${indent}${close}`;
+}
 
 function quote(text: string): string {
   return `"${text.replaceAll(SPECIAL, "\\$&")}"`;
@@ -47,23 +60,30 @@ function numbersText(value: unknown, suffix: string): readonly string[] {
   return [];
 }
 
-function listText(codec: ListCodec | MixedListCodec, value: unknown): string {
+function listText(
+  codec: ListCodec | MixedListCodec,
+  value: unknown,
+  space: string,
+  indent: string,
+): string {
   if (!Array.isArray(value)) return "[]";
   const parts: string[] = [];
   let i = 0;
   try {
     for (; i < value.length; i++) {
       const itemCodec = "item" in codec ? codec.item : codec.items[i]!;
-      parts.push(snbtOf(itemCodec, value[i]));
+      parts.push(snbtOf(itemCodec, value[i], space, indent + space));
     }
   } catch (error) {
     if (error instanceof WriteFailure) error.path.push(i);
     throw error;
   }
-  return `[${parts.join(",")}]`;
+  const tag = "item" in codec ? codec.item.tag : (codec.items[0]?.tag ?? 0);
+  if (BLOCK_ITEMS.has(tag)) return block("[", "]", parts, space, indent);
+  return `[${parts.join(space === "" ? "," : ", ")}]`;
 }
 
-function compoundText(codec: CompoundCodec, value: unknown): string {
+function compoundText(codec: CompoundCodec, value: unknown, space: string, indent: string): string {
   if (typeof value !== "object" || value === null) return "{}";
   const { keys, codecs } = codec;
   const parts: string[] = [];
@@ -72,21 +92,24 @@ function compoundText(codec: CompoundCodec, value: unknown): string {
     for (; i < keys.length; i++) {
       const key = keys[i]!;
       const item: unknown = Object.hasOwn(value, key) ? Reflect.get(value, key) : undefined;
-      if (item !== undefined) parts.push(`${keyText(key)}:${snbtOf(codecs[i]!, item)}`);
+      if (item !== undefined)
+        parts.push(
+          `${keyText(key)}${space === "" ? ":" : ": "}${snbtOf(codecs[i]!, item, space, indent + space)}`,
+        );
     }
   } catch (error) {
     if (error instanceof WriteFailure) error.path.push(keys[i]!);
     throw error;
   }
-  return `{${parts.join(",")}}`;
+  return block("{", "}", parts, space, indent);
 }
 
-export function snbtOf(codec: Codec, value: unknown): string {
+export function snbtOf(codec: Codec, value: unknown, space: string, indent: string): string {
   if (codec.tag <= 6) return leafText(codec.tag, value);
   if (codec.tag === 7) return `[B;${numbersText(value, "b").join(",")}]`;
   if (codec.tag === 8) return typeof value === "string" ? quote(value) : '""';
-  if (codec.tag === 9) return listText(codec, value);
-  if (codec.tag === 10) return compoundText(codec, value);
+  if (codec.tag === 9) return listText(codec, value, space, indent);
+  if (codec.tag === 10) return compoundText(codec, value, space, indent);
   if (codec.tag === 11) return `[I;${numbersText(value, "").join(",")}]`;
   return `[L;${numbersText(value, "L").join(",")}]`;
 }

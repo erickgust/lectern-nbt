@@ -39,10 +39,23 @@ export function parse(text: string, codec?: Codec): Result<NbtRoot, ParseError> 
   }
 }
 
-export function stringify<C extends Codec>(tree: NbtRoot<C>): Result<string, StringifyError> {
+export interface StringifyOptions {
+  readonly space?: number | string;
+}
+
+function indentUnit(space: number | string | undefined): string {
+  if (typeof space === "string") return space.slice(0, 10);
+  if (space === undefined) return "";
+  return " ".repeat(Math.min(10, Math.max(0, Math.trunc(space))));
+}
+
+export function stringify<C extends Codec>(
+  tree: NbtRoot<C>,
+  options: StringifyOptions = {},
+): Result<string, StringifyError> {
   try {
     writeTree(undefined, tree.root, tree.codec, "little-varint");
-    return { ok: true, value: snbtOf(tree.codec, tree.root) };
+    return { ok: true, value: snbtOf(tree.codec, tree.root, indentUnit(options.space), "") };
   } catch (error) {
     if (!(error instanceof WriteFailure)) throw error;
     const failure = error.toError();
