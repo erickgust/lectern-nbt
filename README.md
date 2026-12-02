@@ -196,7 +196,7 @@ if (raw.ok && check(raw.value, Player).ok) console.log("valid player file");
 
 ### Decode network NBT and several roots
 
-Java network NBT (1.20.2+) has no root name, so pass `nameless: true`. `encode` writes no name when `name` is `undefined`. `detect` and `read` can't recognise nameless NBT.
+Java network NBT (1.20.2+) has no root name, so pass `nameless: true`. `encode` writes no name when `name` is `undefined`. `detect` can't recognise nameless NBT, so pass `nameless: true` to `read` as well. It still detects gzip and zlib, and reads big-endian unless you pass `endian`. `write` writes a nameless root when `name` is `undefined`.
 
 `decodeFirst` decodes the root at the start of the bytes and returns how many bytes it read, for NBT inside a packet or Bedrock LevelDB values that hold several roots.
 
@@ -218,7 +218,7 @@ for (let at = 0; at < levelDbValue.length;) {
 
 | Function                                                                        | What it does                                                                                |
 | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `read(bytes, codec?, { compression?, endian?, maxSize? })`                      | Detect, decompress and decode a whole file. Async.                                          |
+| `read(bytes, codec?, { compression?, endian?, nameless?, maxSize? })`           | Detect, decompress and decode a whole file. Async.                                          |
 | `write(file)`                                                                   | Encode and compress a file with its own codec, byte order and compression. Async.           |
 | `decode(bytes, codec?, { endian?, nameless? })`                                 | Decode uncompressed bytes. Without a codec, infers one.                                     |
 | `decodeFirst(bytes, codec?, { endian?, nameless? })`                            | Decode the root at the start of the bytes. Returns the document and how many bytes it read. |
