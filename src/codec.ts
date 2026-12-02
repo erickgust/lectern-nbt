@@ -141,7 +141,7 @@ type InferCodec<C> = C extends ByteCodec
 export type Infer<C> = [Codec] extends [C] ? NbtValue : InferCodec<C>;
 
 export type Endian = "big" | "little" | "little-varint";
-export type Compression = "gzip" | "zlib" | "none";
+export type Compression = "gzip" | "zlib" | "deflate-raw" | "none";
 
 export interface NbtRoot<C extends Codec = Codec> {
   readonly root: NoInfer<Infer<C>>;

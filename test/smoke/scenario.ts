@@ -61,5 +61,8 @@ export async function scenario(): Promise<string[]> {
   if (!bomb.ok) return [...failures, `compress: ${bomb.error.kind}`];
   const limited = await decompress(bomb.value, "gzip", { maxSize: 1000 });
   expect("decompress maxSize", !limited.ok && limited.error.kind === "TooLarge");
+  const raw = await compress(new Uint8Array([1, 2, 3, 1, 2, 3]), "deflate-raw");
+  const back = raw.ok ? await decompress(raw.value, "deflate-raw") : raw;
+  expect("deflate-raw", back.ok && back.value.join() === "1,2,3,1,2,3");
   return failures;
 }

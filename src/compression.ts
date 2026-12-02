@@ -7,9 +7,10 @@ export interface DecompressOptions {
 
 const MAX_SIZE = 256 * 1024 * 1024;
 
-const FORMATS: Readonly<Record<Compression, "gzip" | "deflate" | undefined>> = {
+const FORMATS: Readonly<Record<Compression, "gzip" | "deflate" | "deflate-raw" | undefined>> = {
   gzip: "gzip",
   zlib: "deflate",
+  "deflate-raw": "deflate-raw",
   none: undefined,
 };
 

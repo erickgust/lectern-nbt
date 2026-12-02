@@ -2,7 +2,7 @@ import { fc, test } from "@fast-check/vitest";
 import { write as nbtifyWrite } from "nbtify";
 import { Readable } from "node:stream";
 import { buffer } from "node:stream/consumers";
-import { createGzip, deflateSync, gzipSync } from "node:zlib";
+import { createGzip, deflateRawSync, deflateSync, gzipSync } from "node:zlib";
 import { expect, it } from "vitest";
 import {
   byte,
@@ -29,7 +29,7 @@ const item = { id: "minecraft:stone", Count: byte(1) };
 const writeNameless = async (endian: Endian, compression: Compression): Promise<Uint8Array> =>
   ok(await write({ name: undefined, root: item, codec: Item, endian, compression }));
 
-it.each<Compression>(["gzip", "zlib", "none"])(
+it.each<Compression>(["gzip", "zlib", "deflate-raw", "none"])(
   "round-trips %s through compress and decompress",
   async (compression) => {
     const packed = ok(await compress(entities, compression));
@@ -65,6 +65,29 @@ it("lets options override detection", async () => {
   expect(await read(bytes, { endian: "little", compression: "none" })).toMatchObject({
     ok: true,
     value: { root: "hi", endian: "little" },
+  });
+});
+
+it("reads and writes raw deflate when asked", async () => {
+  const bytes = new Uint8Array(deflateRawSync(entities));
+  const file = ok(await read(bytes, { compression: "deflate-raw" }));
+  expect(file).toMatchObject({ compression: "deflate-raw", endian: "big" });
+  const again = ok(await read(ok(await write(file)), { compression: "deflate-raw" }));
+  expect(again.compression).toBe("deflate-raw");
+  expect(firstDifference(again.root, file.root)).toBeUndefined();
+});
+
+it("does not detect raw deflate", async () => {
+  expect(await read(new Uint8Array(deflateRawSync(entities)))).toEqual({
+    ok: false,
+    error: { kind: "UnknownFormat", path: [] },
+  });
+});
+
+it("reports corrupt raw deflate", async () => {
+  expect(await decompress(new Uint8Array([0xff]), "deflate-raw")).toEqual({
+    ok: false,
+    error: { kind: "CompressionFailed", path: [] },
   });
 });
 
@@ -105,6 +128,7 @@ const gzippedZeros = async (mebibytes: number): Promise<Uint8Array> =>
 it.each([
   ["gzip", gzipSync(new Uint8Array(4096))],
   ["zlib", deflateSync(new Uint8Array(4096))],
+  ["deflate-raw", deflateRawSync(new Uint8Array(4096))],
 ] as const)("limits %s output to maxSize", async (compression, bytes) => {
   const packed = new Uint8Array(bytes);
   expect(await decompress(packed, compression, { maxSize: 4095 })).toEqual(tooLarge);
@@ -171,6 +195,13 @@ it("reads a nameless file with an explicit compression", async () => {
   expect(file.compression).toBe("gzip");
 });
 
+it("reads a nameless raw deflate file", async () => {
+  const bytes = await writeNameless("big", "deflate-raw");
+  const file = ok(await read(bytes, { nameless: true, compression: "deflate-raw" }));
+  expect(file).toMatchObject({ name: undefined, compression: "deflate-raw" });
+  expect(firstDifference(file.root, item)).toBeUndefined();
+});
+
 it.each<[string, ReadOptions]>([
   ["omitted", {}],
   ["false", { nameless: false }],
@@ -197,4 +228,5 @@ test.prop([fc.uint8Array({ maxLength: 64 })])("never rejects", async (bytes) => 
   expect(typeof (await read(bytes)).ok).toBe("boolean");
   expect(typeof (await read(new Uint8Array([0x1f, 0x8b, ...bytes]))).ok).toBe("boolean");
   expect(typeof (await decompress(bytes, "zlib")).ok).toBe("boolean");
+  expect(typeof (await decompress(bytes, "deflate-raw")).ok).toBe("boolean");
 });

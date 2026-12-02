@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { deflateRawSync, gunzipSync } from "node:zlib";
 import { fc, test } from "@fast-check/vitest";
 import { expect, it } from "vitest";
 import { compound, encode, int, list, optional, print, read } from "../src/index.js";
@@ -182,3 +183,14 @@ test.prop([fc.array(fc.string(), { maxLength: 4 })])(
     expect([0, 1, 2]).toContain(await cli(args).then((outcome) => outcome.code));
   },
 );
+
+it("checks a raw deflate file with --compression deflate-raw", async () => {
+  const bytes = new Uint8Array(deflateRawSync(gunzipSync(fixtureBytes("bigtest.nbt.gz"))));
+  expect(await cli(["check", "x.nbt", "--compression", "deflate-raw"], { "x.nbt": bytes })).toEqual(
+    {
+      code: 0,
+      out: "x.nbt: ok (big, deflate-raw)\n",
+      err: "",
+    },
+  );
+});

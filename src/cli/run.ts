@@ -8,7 +8,7 @@ export interface Io {
   readonly err: (text: string) => void;
 }
 
-export const USAGE = `Usage: lectern-nbt <command> <file> [--endian big|little|little-varint] [--compression gzip|zlib|none]
+export const USAGE = `Usage: lectern-nbt <command> <file> [--endian big|little|little-varint] [--compression gzip|zlib|deflate-raw|none]
 
 Commands:
   infer  Print a TypeScript codec for the file
@@ -18,7 +18,7 @@ Commands:
 
 const COMMANDS = ["infer", "snbt", "check"] as const;
 const ENDIANS: ReadonlySet<string> = new Set(["big", "little", "little-varint"]);
-const COMPRESSIONS: ReadonlySet<string> = new Set(["gzip", "zlib", "none"]);
+const COMPRESSIONS: ReadonlySet<string> = new Set(["gzip", "zlib", "deflate-raw", "none"]);
 const LEAF_NAMES: ReadonlyMap<number, string> = new Map([
   [1, "byte"],
   [2, "short"],
