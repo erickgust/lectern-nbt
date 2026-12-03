@@ -1,15 +1,31 @@
 import { parseArgs } from "node:util";
 import { print, read, stringify } from "../index.js";
+import { convert } from "./convert.js";
+import type { Target } from "./convert.js";
 import { formatError, load } from "./io.js";
 import type { Io } from "./io.js";
 import type { Codec, Compression, Endian, ReadOptions } from "../index.js";
 
-export const USAGE = `Usage: lectern-nbt <command> <file> [--endian big|little|little-varint] [--compression gzip|zlib|deflate-raw|none]
+export const USAGE = `Usage: lectern-nbt <command> <file> [options]
+       lectern-nbt convert <input> <output> [options]
 
 Commands:
-  infer  Print a TypeScript codec for the file
-  snbt   Print the file as SNBT
-  check  Check that the file is valid NBT
+  infer    Print a TypeScript codec for the file
+  snbt     Print the file as SNBT
+  check    Check that the file is valid NBT
+  convert  Write the file in another format. A .snbt input or output is SNBT text
+
+Reading options:
+  --endian big|little|little-varint
+  --compression gzip|zlib|deflate-raw|none
+  --nameless                The root has no name
+
+Writing options (convert):
+  --to-endian big|little|little-varint
+  --to-compression gzip|zlib|deflate-raw|none
+  --to-nameless             Write the root without a name
+
+  --space <0-10>            Indent SNBT output (snbt, convert)
 `;
 
 const COMMANDS = ["infer", "snbt", "check", "convert"] as const;
@@ -84,12 +100,6 @@ function inferModule(codec: Codec, name: string): string {
     `export const ${name} = ${print(codec)};\n` +
     `export type ${name} = Infer<typeof ${name}>;\n`
   );
-}
-
-interface Target {
-  readonly endian?: Endian;
-  readonly compression?: Compression;
-  readonly nameless: boolean;
 }
 
 interface Parsed {
@@ -202,7 +212,11 @@ export async function run(args: readonly string[], io: Io): Promise<number> {
     io.err(result.problem + USAGE);
     return 2;
   }
-  const { command, file, options, space } = result.parsed;
+  const { command, file, output, options, target, space } = result.parsed;
+  if (command === "convert") {
+    if (output === undefined) return 2;
+    return convert(io, { file, output, options, target, space });
+  }
   const bytes = await load(io, file);
   if (bytes === undefined) return 1;
   const loaded = await read(bytes, options);

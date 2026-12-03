@@ -13,6 +13,7 @@ export const fixtureBytes = (name: string): Uint8Array =>
 export async function cli(
   args: readonly string[],
   files: Record<string, Uint8Array> = {},
+  written: Record<string, Uint8Array> = {},
 ): Promise<Outcome> {
   let out = "";
   let err = "";
@@ -25,6 +26,11 @@ export async function cli(
       } catch {
         return Promise.reject(new Error("not found"));
       }
+    },
+    writeFile: (path, bytes) => {
+      if (path.startsWith("denied/")) return Promise.reject(new Error("denied"));
+      written[path] = bytes;
+      return Promise.resolve();
     },
     out: (text) => {
       out += text;
