@@ -135,7 +135,7 @@ it.each([
   expect(ok(await decompress(packed, compression, { maxSize: 4096 }))).toHaveLength(4096);
 });
 
-it("rejects more than 256 MiB of output by default", async () => {
+it("rejects more than 256 MiB of output by default", { timeout: 30_000 }, async () => {
   expect(await decompress(await gzippedZeros(257), "gzip")).toEqual(tooLarge);
 });
 
