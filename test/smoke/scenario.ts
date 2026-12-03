@@ -47,7 +47,10 @@ export async function scenario(): Promise<string[]> {
     }
     expect(`check ${endian}`, check(bytes.value, Player, { endian }).ok);
     const format = detect(bytes.value);
-    expect(`detect ${endian}`, format.ok && format.value.endian === endian);
+    expect(
+      `detect ${endian}`,
+      format.ok && format.value.compression === "none" && format.value.endian === endian,
+    );
     const doc = decode(bytes.value, Player, { endian });
     expect(`decode ${endian}`, doc.ok && doc.value.root.Name === root.Name);
     expect(`longArray ${endian}`, doc.ok && doc.value.root.Data[1] === -2n);

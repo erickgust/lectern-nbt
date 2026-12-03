@@ -1,14 +1,12 @@
-import type { Compression, Endian } from "./codec.js";
+import type { Endian } from "./codec.js";
 import { toBrand, type Int } from "./internal/brand.js";
 import { ReadFailure, cursor, uvarint32 } from "./internal/checks.js";
 import { isValidString } from "./internal/mutf8.js";
 import type { DetectError, Result } from "./result.js";
 
-export interface Format {
-  readonly compression: Compression;
-  readonly endian: Endian;
-  readonly storageVersion?: Int;
-}
+export type Format =
+  | { readonly compression: "gzip" | "zlib" }
+  | { readonly compression: "none"; readonly endian: Endian; readonly storageVersion?: Int };
 
 function u16(bytes: Uint8Array, at: number, little: boolean): number {
   const a = bytes[at] ?? 0;
@@ -88,7 +86,7 @@ export function compressionOf(bytes: Uint8Array): "gzip" | "zlib" | undefined {
 
 export function detect(bytes: Uint8Array): Result<Format, DetectError> {
   const compression = compressionOf(bytes);
-  if (compression !== undefined) return { ok: true, value: { compression, endian: "big" } };
+  if (compression !== undefined) return { ok: true, value: { compression } };
   const storageVersion = headerOf(bytes);
   if (storageVersion !== undefined) {
     return { ok: true, value: { compression: "none", endian: "little", storageVersion } };

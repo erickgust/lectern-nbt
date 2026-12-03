@@ -4,8 +4,6 @@ import { detect } from "../src/index.js";
 import { named, nbtify } from "./nbt.js";
 
 it.each([
-  ["gzip", [0x1f, 0x8b, 8, 0], "gzip", "big"],
-  ["zlib", [0x78, 0x9c, 1, 2], "zlib", "big"],
   ["a big-endian named root", [10, 0, 4, ...new TextEncoder().encode("Data"), 0], "none", "big"],
   [
     "a little-endian named root",
@@ -22,6 +20,13 @@ it.each([
   ],
 ])("recognises %s", (_name, bytes, compression, endian) => {
   expect(detect(new Uint8Array(bytes))).toEqual({ ok: true, value: { compression, endian } });
+});
+
+it.each([
+  ["gzip", [0x1f, 0x8b, 8, 0]],
+  ["zlib", [0x78, 0x9c, 1, 2]],
+] as const)("recognises %s without guessing a byte order", (compression, bytes) => {
+  expect(detect(new Uint8Array(bytes))).toStrictEqual({ ok: true, value: { compression } });
 });
 
 it.each([

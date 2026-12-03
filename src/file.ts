@@ -44,7 +44,7 @@ export async function read(
     const format = detect(bytes);
     if (!format.ok) return format;
     compression = format.value.compression;
-    if (compression === "none") endian ??= format.value.endian;
+    if (format.value.compression === "none") endian ??= format.value.endian;
   }
   const raw = await decompress(bytes, compression, options);
   if (!raw.ok) return raw;
