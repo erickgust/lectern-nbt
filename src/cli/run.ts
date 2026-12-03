@@ -12,7 +12,7 @@ Commands:
   check  Check that the file is valid NBT
 `;
 
-const COMMANDS = ["infer", "snbt", "check"] as const;
+const COMMANDS = ["infer", "snbt", "check", "convert"] as const;
 const ENDIANS: ReadonlySet<string> = new Set(["big", "little", "little-varint"]);
 const COMPRESSIONS: ReadonlySet<string> = new Set(["gzip", "zlib", "deflate-raw", "none"]);
 const LEAF_NAMES: ReadonlyMap<number, string> = new Map([
@@ -86,13 +86,68 @@ function inferModule(codec: Codec, name: string): string {
   );
 }
 
+interface Target {
+  readonly endian?: Endian;
+  readonly compression?: Compression;
+  readonly nameless: boolean;
+}
+
 interface Parsed {
   readonly command: Command;
   readonly file: string;
+  readonly output: string | undefined;
   readonly options: ReadOptions;
+  readonly target: Target;
+  readonly space: number;
 }
 
 type Parse = { readonly help: true } | { readonly parsed: Parsed } | { readonly problem: string };
+
+interface Flags {
+  readonly endian?: string | undefined;
+  readonly compression?: string | undefined;
+  readonly nameless?: boolean | undefined;
+  readonly "to-endian"?: string | undefined;
+  readonly "to-compression"?: string | undefined;
+  readonly "to-nameless"?: boolean | undefined;
+  readonly space?: string | undefined;
+}
+
+function optionsOf(values: Flags): ReadOptions | string {
+  const { endian, compression } = values;
+  if (endian !== undefined && !isEndian(endian)) return `Invalid --endian: ${endian}\n`;
+  if (compression !== undefined && !isCompression(compression)) {
+    return `Invalid --compression: ${compression}\n`;
+  }
+  return {
+    ...(endian === undefined ? {} : { endian }),
+    ...(compression === undefined ? {} : { compression }),
+    ...(values.nameless === true ? { nameless: true } : {}),
+  };
+}
+
+function targetOf(values: Flags, command: Command): Target | string {
+  const { "to-endian": endian, "to-compression": compression } = values;
+  if (endian !== undefined && !isEndian(endian)) return `Invalid --to-endian: ${endian}\n`;
+  if (compression !== undefined && !isCompression(compression)) {
+    return `Invalid --to-compression: ${compression}\n`;
+  }
+  const nameless = values["to-nameless"] === true;
+  if (command !== "convert" && (endian !== undefined || compression !== undefined || nameless)) {
+    return "Writing options only apply to convert\n";
+  }
+  return {
+    ...(endian === undefined ? {} : { endian }),
+    ...(compression === undefined ? {} : { compression }),
+    nameless,
+  };
+}
+
+function spaceOf(value: string | undefined): number | string {
+  if (value === undefined) return 0;
+  const space = /^\d+$/u.test(value) ? Number(value) : Number.NaN;
+  return space <= 10 ? space : `Invalid --space: ${value}\n`;
+}
 
 function parse(args: readonly string[]): Parse {
   try {
@@ -103,30 +158,33 @@ function parse(args: readonly string[]): Parse {
       options: {
         endian: { type: "string" },
         compression: { type: "string" },
+        nameless: { type: "boolean" },
+        "to-endian": { type: "string" },
+        "to-compression": { type: "string" },
+        "to-nameless": { type: "boolean" },
+        space: { type: "string" },
         help: { type: "boolean", short: "h" },
       },
     });
     if (values.help === true) return { help: true };
     const [command, file] = positionals;
-    if (positionals.length !== 2 || command === undefined || file === undefined) {
-      return { problem: "" };
-    }
+    if (command === undefined || file === undefined) return { problem: "" };
     if (!isCommand(command)) return { problem: `Unknown command: ${command}\n` };
-    const { endian, compression } = values;
-    if (endian !== undefined && !isEndian(endian)) {
-      return { problem: `Invalid --endian: ${endian}\n` };
-    }
-    if (compression !== undefined && !isCompression(compression)) {
-      return { problem: `Invalid --compression: ${compression}\n` };
-    }
+    if (positionals.length !== (command === "convert" ? 3 : 2)) return { problem: "" };
+    const options = optionsOf(values);
+    if (typeof options === "string") return { problem: options };
+    const target = targetOf(values, command);
+    if (typeof target === "string") return { problem: target };
+    const space = spaceOf(values.space);
+    if (typeof space === "string") return { problem: space };
     return {
       parsed: {
         command,
         file,
-        options: {
-          ...(endian === undefined ? {} : { endian }),
-          ...(compression === undefined ? {} : { compression }),
-        },
+        output: positionals[2],
+        options,
+        target,
+        space,
       },
     };
   } catch (error) {
@@ -144,7 +202,7 @@ export async function run(args: readonly string[], io: Io): Promise<number> {
     io.err(result.problem + USAGE);
     return 2;
   }
-  const { command, file, options } = result.parsed;
+  const { command, file, options, space } = result.parsed;
   const bytes = await load(io, file);
   if (bytes === undefined) return 1;
   const loaded = await read(bytes, options);
@@ -161,7 +219,7 @@ export async function run(args: readonly string[], io: Io): Promise<number> {
     io.out(inferModule(document.codec, exportName(file)));
     return 0;
   }
-  const text = stringify(document);
+  const text = stringify(document, { space });
   if (!text.ok) {
     io.err(`${file}: ${formatError(text.error)}\n`);
     return 1;

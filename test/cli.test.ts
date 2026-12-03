@@ -1,7 +1,18 @@
 import { deflateRawSync, gunzipSync } from "node:zlib";
 import { fc, test } from "@fast-check/vitest";
 import { expect, it } from "vitest";
-import { compound, encode, int, list, optional, print, read } from "../src/index.js";
+import {
+  byte,
+  compound,
+  encode,
+  int,
+  list,
+  optional,
+  print,
+  read,
+  string,
+  write,
+} from "../src/index.js";
 import { exportName, USAGE } from "../src/cli/run.js";
 import { cli, fixtureBytes } from "./cli.js";
 import type { Outcome } from "./cli.js";
@@ -137,6 +148,25 @@ it.each([
     (o: Outcome) => o.err.startsWith("Invalid --compression: lz4\n"),
   ],
   [["check", "x", "--bogus"], 2, (o: Outcome) => o.err.endsWith(USAGE)],
+  [["snbt", "x", "--space", "11"], 2, (o: Outcome) => o.err.startsWith("Invalid --space: 11\n")],
+  [["snbt", "x", "--space", "-1"], 2, () => true],
+  [
+    ["check", "x", "--to-endian", "big"],
+    2,
+    (o: Outcome) => o.err.startsWith("Writing options only apply to convert\n"),
+  ],
+  [["convert", "a"], 2, (o: Outcome) => o.err === USAGE],
+  [["convert", "a", "b", "c"], 2, (o: Outcome) => o.err === USAGE],
+  [
+    ["convert", "a", "b", "--to-endian", "middle"],
+    2,
+    (o: Outcome) => o.err.startsWith("Invalid --to-endian: middle\n"),
+  ],
+  [
+    ["convert", "a", "b", "--to-compression", "lz4"],
+    2,
+    (o: Outcome) => o.err.startsWith("Invalid --to-compression: lz4\n"),
+  ],
 ])("handles the arguments %j", async (args, code, matches) => {
   const outcome = await cli(args);
   expect(outcome.code).toBe(code);
@@ -159,4 +189,29 @@ it("checks a raw deflate file with --compression deflate-raw", async () => {
       err: "",
     },
   );
+});
+
+it("reads a nameless file with --nameless", async () => {
+  const nameless = ok(
+    await write({
+      name: undefined,
+      root: { id: "a", Count: byte(1) },
+      codec: compound({ id: string, Count: byte }),
+      endian: "big",
+      compression: "gzip",
+    }),
+  );
+  expect(await cli(["check", "n.nbt", "--nameless"], { "n.nbt": nameless })).toEqual({
+    code: 0,
+    out: "n.nbt: ok (big, gzip)\n",
+    err: "",
+  });
+});
+
+it("indents SNBT with --space", async () => {
+  expect(await cli(["snbt", "hello_world.nbt", "--space", "2"])).toEqual({
+    code: 0,
+    out: '{\n  name: "Bananrama"\n}\n',
+    err: "",
+  });
 });
