@@ -1,45 +1,11 @@
-import { readFileSync } from "node:fs";
 import { deflateRawSync, gunzipSync } from "node:zlib";
 import { fc, test } from "@fast-check/vitest";
 import { expect, it } from "vitest";
 import { compound, encode, int, list, optional, print, read } from "../src/index.js";
-import { exportName, run, USAGE } from "../src/cli/run.js";
+import { exportName, USAGE } from "../src/cli/run.js";
+import { cli, fixtureBytes } from "./cli.js";
+import type { Outcome } from "./cli.js";
 import { ok } from "./nbt.js";
-
-interface Outcome {
-  readonly code: number;
-  readonly out: string;
-  readonly err: string;
-}
-
-const fixtureBytes = (name: string): Uint8Array =>
-  new Uint8Array(readFileSync(new URL(`fixtures/${name}`, import.meta.url)));
-
-async function cli(
-  args: readonly string[],
-  files: Record<string, Uint8Array> = {},
-): Promise<Outcome> {
-  let out = "";
-  let err = "";
-  const code = await run(args, {
-    readFile: (path) => {
-      const inMemory = files[path];
-      if (inMemory !== undefined) return Promise.resolve(inMemory);
-      try {
-        return Promise.resolve(fixtureBytes(path));
-      } catch {
-        return Promise.reject(new Error("not found"));
-      }
-    },
-    out: (text) => {
-      out += text;
-    },
-    err: (text) => {
-      err += text;
-    },
-  });
-  return { code, out, err };
-}
 
 const helloWorldModule = `import { compound, string } from "lectern-nbt";
 import type { Infer } from "lectern-nbt";

@@ -1,12 +1,8 @@
 import { parseArgs } from "node:util";
 import { print, read, stringify } from "../index.js";
+import { formatError, load } from "./io.js";
+import type { Io } from "./io.js";
 import type { Codec, Compression, Endian, ReadOptions } from "../index.js";
-
-export interface Io {
-  readonly readFile: (path: string) => Promise<Uint8Array>;
-  readonly out: (text: string) => void;
-  readonly err: (text: string) => void;
-}
 
 export const USAGE = `Usage: lectern-nbt <command> <file> [--endian big|little|little-varint] [--compression gzip|zlib|deflate-raw|none]
 
@@ -37,18 +33,6 @@ type Command = (typeof COMMANDS)[number];
 const isCommand = (value: string): value is Command => COMMANDS.some((name) => name === value);
 const isEndian = (value: string): value is Endian => ENDIANS.has(value);
 const isCompression = (value: string): value is Compression => COMPRESSIONS.has(value);
-
-interface FailedRead {
-  readonly kind: string;
-  readonly path: readonly (string | number)[];
-  readonly offset?: number | undefined;
-}
-
-function formatError(error: FailedRead): string {
-  const where = error.path.length === 0 ? "" : ` at ${error.path.join(".")}`;
-  const offset = error.offset === undefined ? "" : ` (offset ${error.offset})`;
-  return `${error.kind}${where}${offset}`;
-}
 
 export function exportName(path: string): string {
   const base = path.slice(Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")) + 1);
@@ -147,16 +131,6 @@ function parse(args: readonly string[]): Parse {
     };
   } catch (error) {
     return { problem: `${error instanceof Error ? error.message : String(error)}\n` };
-  }
-}
-
-async function load(io: Io, file: string): Promise<Uint8Array | undefined> {
-  try {
-    return await io.readFile(file);
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    io.err(`${file}: cannot read (${message})\n`);
-    return undefined;
   }
 }
 
