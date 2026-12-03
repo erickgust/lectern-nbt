@@ -8,6 +8,7 @@ export { decode, decodeFirst, type DecodeOptions, type Decoded } from "./decode.
 export { detect, type Format } from "./detect.js";
 export { encode } from "./encode.js";
 export { read, write, type ReadOptions } from "./file.js";
+export { formatError } from "./format-error.js";
 export { printCodec } from "./print.js";
 export { parse, stringify, type StringifyOptions } from "./snbt.js";
 export { validate } from "./validate.js";
