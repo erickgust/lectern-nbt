@@ -1,8 +1,8 @@
 import { parseArgs } from "node:util";
-import { printCodec, read, stringify } from "../index.js";
+import { formatError, printCodec, read, stringify } from "../index.js";
 import { convert } from "./convert.js";
 import type { Target } from "./convert.js";
-import { formatError, load } from "./io.js";
+import { load } from "./io.js";
 import type { Io } from "./io.js";
 import type { Codec, Compression, Endian, ReadOptions } from "../index.js";
 

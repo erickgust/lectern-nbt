@@ -1,6 +1,6 @@
-import { parse, read, stringify, write } from "../index.js";
+import { formatError, parse, read, stringify, write } from "../index.js";
 import type { Compression, Endian, NbtFile, ReadOptions } from "../index.js";
-import { formatError, load } from "./io.js";
+import { load } from "./io.js";
 import type { Io } from "./io.js";
 
 export interface Target {

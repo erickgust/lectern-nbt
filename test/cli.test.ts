@@ -95,7 +95,7 @@ it("reports a value SNBT cannot write", async () => {
   const { code, out, err } = await cli(["snbt", "Player-nan-value.dat"]);
   expect(code).toBe(1);
   expect(out).toBe("");
-  expect(err).toMatch(/^Player-nan-value\.dat: OutOfRange at \S+\n$/u);
+  expect(err).toBe("Player-nan-value.dat: OutOfRange at Pos[1]: expected double, got NaN\n");
 });
 
 it.each([
