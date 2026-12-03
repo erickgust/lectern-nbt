@@ -97,13 +97,15 @@ if (doc.ok) console.log(print(doc.value.codec));
 
 ```sh
 npx lectern-nbt infer level.dat > level.ts
-npx lectern-nbt snbt level.dat
+npx lectern-nbt snbt level.dat --space 2
 npx lectern-nbt check level.dat
+npx lectern-nbt convert level.dat level.le.dat --to-endian little
+npx lectern-nbt convert item.snbt item.nbt --to-compression gzip
 ```
 
-`infer` writes a TypeScript module with the codec and its `Infer` type. `snbt` prints the file as SNBT. `check` reads the file and says whether it is valid NBT.
+`infer` writes a TypeScript module with the codec and its `Infer` type. `snbt` prints the file as SNBT, indented by `--space`. `check` reads the file and says whether it is valid NBT. `convert` writes the file again with `--to-endian`, `--to-compression` or `--to-nameless`. A path ending in `.snbt` is read or written as SNBT text. Anything not given keeps the input's format. SNBT input becomes big-endian, uncompressed NBT with an empty root name.
 
-The format is detected. Pass `--endian big|little|little-varint` or `--compression gzip|zlib|deflate-raw|none` to override it.
+The format is detected. Pass `--endian big|little|little-varint` or `--compression gzip|zlib|deflate-raw|none` to override it, and `--nameless` for NBT without a root name.
 
 The command needs Node 22+. The library itself stays dependency-free and browser-ready.
 
