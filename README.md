@@ -25,10 +25,10 @@ ESM only. TypeScript types are included.
 
 ```ts
 import { readFile } from "node:fs/promises";
-import { read } from "lectern-nbt";
+import { formatError, read } from "lectern-nbt";
 
 const file = await read(await readFile("level.dat"));
-if (!file.ok) throw new Error(`${file.error.kind} at ${file.error.path.join(".")}`);
+if (!file.ok) throw new Error(formatError(file.error));
 
 const { name, root, codec, endian, compression } = file.value;
 ```
@@ -141,22 +141,22 @@ if (saved.ok) await writeFile("level.dat", saved.value);
 Each function's error type holds exactly the kinds it can return, so an exhaustive `switch` lists only cases that can happen. Every error has a `path` to the tag that failed:
 
 ```ts
+import { formatError, read } from "lectern-nbt";
+
 const file = await read(bytes, Player);
 if (!file.ok) {
   const { error } = file;
-  const at = error.path.join(".");
   switch (error.kind) {
-    case "TagMismatch":
-      console.error(`${at}: expected ${error.expected}, found ${error.found}`);
-      break;
     case "MissingKey":
-      console.error(`${at} is missing`);
+      console.error(`This isn't a player file: ${formatError(error)}`);
       break;
     default:
-      console.error(`${error.kind} at ${at}`);
+      console.error(formatError(error));
   }
 }
 ```
+
+`formatError` writes any error as one line, such as `TagMismatch at Pos[0]: expected float, found double (offset 14)`: the kind, the path with list indexes in brackets, `expected` and `found` (or the `value` that is out of range), and the `offset` when there is one.
 
 ### Validate values from elsewhere
 
@@ -233,12 +233,13 @@ for (let at = 0; at < levelDbValue.length;) {
 | `parse(text, codec?)`                                                           | Parse SNBT into a root and its codec. With a codec, follows `decode`'s rules.                                                                                                                                                            |
 | `stringify({ root, codec }, { space? })`                                        | Write SNBT, compact unless `space` is set. Takes a document or file as is.                                                                                                                                                               |
 | `printCodec(codec)`                                                             | Print a codec as TypeScript source.                                                                                                                                                                                                      |
+| `formatError(error)`                                                            | Write any error as one line of text.                                                                                                                                                                                                     |
 
 `decode` and `encode` work on uncompressed NBT. Changing `endian` on a document converts it between Java (`"big"`), Bedrock (`"little"`) and Bedrock network (`"little-varint"`) byte order. In `"little-varint"`, ints, longs and every length are varints.
 
 ### Errors
 
-`decode`, `decodeFirst`, `check`, `encode`, `validate`, `parse`, `stringify`, `detect` and `printCodec` never throw, and `read`, `write`, `compress` and `decompress` never reject.
+`decode`, `decodeFirst`, `check`, `encode`, `validate`, `parse`, `stringify`, `detect`, `printCodec` and `formatError` never throw, and `read`, `write`, `compress` and `decompress` never reject.
 
 | kind                                                                          | When                                                                                                                                                                                                                                                     |
 | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
