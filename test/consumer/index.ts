@@ -9,7 +9,7 @@ import {
   list,
   optional,
   parse,
-  print,
+  printCodec,
   string,
   stringify,
   type Infer,
@@ -50,4 +50,4 @@ void glowing;
 const wrong: Player = { ...player, Health: 20 };
 void wrong;
 
-console.log(print(Player).split("\n")[0]);
+console.log(printCodec(Player).split("\n")[0]);

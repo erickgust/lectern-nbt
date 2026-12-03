@@ -12,7 +12,7 @@ import {
   long,
   longArray,
   optional,
-  print,
+  printCodec,
   short,
   strict,
   string,
@@ -46,7 +46,7 @@ it("prints builder source", () => {
   const codec = strict(
     compound({ id: string, Pos: list(double), "a key": optional(byte), tag: compound({}) }),
   );
-  expect(print(codec)).toBe(
+  expect(printCodec(codec)).toBe(
     [
       "strict(compound({",
       "  id: string,",
@@ -66,17 +66,17 @@ it("prints a __proto__ key as an own property", () => {
     optionals: [false],
     strict: false,
   };
-  expect(print(codec)).toContain('["__proto__"]: byte');
-  expect(evaluate(print(codec))).toEqual(codec);
+  expect(printCodec(codec)).toContain('["__proto__"]: byte');
+  expect(evaluate(printCodec(codec))).toEqual(codec);
 });
 
 it.each(fixtures)("prints the %s fixture's codec as source that rebuilds it", (name) => {
   const { codec } = decoded(fixture(name));
-  expect(evaluate(print(codec))).toEqual(codec);
+  expect(evaluate(printCodec(codec))).toEqual(codec);
 });
 
 it("prints mixed lists as plain data", () => {
-  expect(print({ tag: 9, items: [list(byte), list(string)] })).toBe(
+  expect(printCodec({ tag: 9, items: [list(byte), list(string)] })).toBe(
     "{ tag: 9, items: [list(byte), list(string)] }",
   );
 });
@@ -85,6 +85,6 @@ test.prop([fc.dictionary(fc.string(), fc.constantFrom<Codec>(byte, string, list(
   "rebuilds codecs with any keys",
   (fields) => {
     const codec = compound(fields);
-    expect(evaluate(print(codec))).toEqual(codec);
+    expect(evaluate(printCodec(codec))).toEqual(codec);
   },
 );

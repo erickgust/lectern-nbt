@@ -85,13 +85,13 @@ Builders: `compound`, `list`, `optional`, `strict` (extra keys become an error),
 Writing a codec by hand for a large file is tedious. Decode a sample without one and print the codec that was inferred:
 
 ```ts
-import { decode, print } from "lectern-nbt";
+import { decode, printCodec } from "lectern-nbt";
 
 const doc = decode(bytes);
-if (doc.ok) console.log(print(doc.value.codec));
+if (doc.ok) console.log(printCodec(doc.value.codec));
 ```
 
-`print` returns TypeScript source you can paste into your project and edit, for example to mark keys `optional`.
+`printCodec` returns TypeScript source you can paste into your project and edit, for example to mark keys `optional`.
 
 ### Use it from the command line
 
@@ -232,13 +232,13 @@ for (let at = 0; at < levelDbValue.length;) {
 | `compress(bytes, compression)` / `decompress(bytes, compression, { maxSize? })` | gzip, zlib, raw deflate (`"deflate-raw"`) or `"none"`. Async.                                                                                                                                  |
 | `parse(text, codec?)`                                                           | Parse SNBT into a root and its codec. With a codec, follows `decode`'s rules.                                                                                                                  |
 | `stringify({ root, codec }, { space? })`                                        | Write SNBT, compact unless `space` is set. Takes a document or file as is.                                                                                                                     |
-| `print(codec)`                                                                  | Print a codec as TypeScript source.                                                                                                                                                            |
+| `printCodec(codec)`                                                             | Print a codec as TypeScript source.                                                                                                                                                            |
 
 `decode` and `encode` work on uncompressed NBT. Changing `endian` on a document converts it between Java (`"big"`), Bedrock (`"little"`) and Bedrock network (`"little-varint"`) byte order. In `"little-varint"`, ints, longs and every length are varints.
 
 ### Errors
 
-`decode`, `decodeFirst`, `check`, `encode`, `validate`, `parse`, `stringify`, `detect` and `print` never throw, and `read`, `write`, `compress` and `decompress` never reject.
+`decode`, `decodeFirst`, `check`, `encode`, `validate`, `parse`, `stringify`, `detect` and `printCodec` never throw, and `read`, `write`, `compress` and `decompress` never reject.
 
 | kind                                                                          | When                                                                                                                                                                                                                                                     |
 | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -262,7 +262,7 @@ Errors `parse` finds by checking against a codec have no `offset`.
 - Round trips are byte-exact when the compounds in a list share key order and empty lists are End-typed, which is how Minecraft writes files. The data is always equal, but a list element whose keys were in another order comes back in the merged codec's order.
 - `parse` accepts the classic SNBT grammar plus the 1.21.5 string escapes. It rejects hex, binary and underscore numbers, signedness suffixes like `1ub`, `bool()` and `uuid()`, `\N{...}` escapes, and lists of mixed types.
 - `stringify` can't write NaN or infinite floats and doubles.
-- `print` can't keep the order of integer-like keys (`"0"`, `"12"`), because JavaScript orders them numerically in object literals.
+- `printCodec` can't keep the order of integer-like keys (`"0"`, `"12"`), because JavaScript orders them numerically in object literals.
 - `validate`, `encode`, `write` and `stringify` read compound fields as ordinary properties. A getter or Proxy that throws makes them throw, or makes `write` reject. Pass them plain objects.
 
 ## Benchmarks

@@ -1,5 +1,5 @@
 import { parseArgs } from "node:util";
-import { print, read, stringify } from "../index.js";
+import { printCodec, read, stringify } from "../index.js";
 import { convert } from "./convert.js";
 import type { Target } from "./convert.js";
 import { formatError, load } from "./io.js";
@@ -97,7 +97,7 @@ function inferModule(codec: Codec, name: string): string {
   const imports = used.length === 0 ? "" : `import { ${used.join(", ")} } from "lectern-nbt";\n`;
   return (
     `${imports}import type { Infer } from "lectern-nbt";\n\n` +
-    `export const ${name} = ${print(codec)};\n` +
+    `export const ${name} = ${printCodec(codec)};\n` +
     `export type ${name} = Infer<typeof ${name}>;\n`
   );
 }

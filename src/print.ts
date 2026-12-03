@@ -38,6 +38,6 @@ function source(codec: Codec, indent: string): string {
   return codec.strict ? `strict(${body})` : body;
 }
 
-export function print(codec: Codec): string {
+export function printCodec(codec: Codec): string {
   return source(plain(codec), "");
 }

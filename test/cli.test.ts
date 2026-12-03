@@ -8,7 +8,7 @@ import {
   int,
   list,
   optional,
-  print,
+  printCodec,
   read,
   string,
   write,
@@ -43,7 +43,7 @@ it("infers a codec module for bigtest.nbt", async () => {
   expect(lines[0]).toBe(
     'import { byte, byteArray, compound, double, float, int, list, long, short, string } from "lectern-nbt";',
   );
-  expect(out).toContain(`export const Bigtest = ${print(codec)};`);
+  expect(out).toContain(`export const Bigtest = ${printCodec(codec)};`);
   expect(lines.at(-1)).toBe("export type Bigtest = Infer<typeof Bigtest>;");
 });
 

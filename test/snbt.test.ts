@@ -14,7 +14,7 @@ import {
   longArray,
   optional,
   parse,
-  print,
+  printCodec,
   short,
   string,
   strict,
@@ -59,7 +59,7 @@ it.each<[string, unknown, Codec]>([
 ])("parses %s", (text, root, codec) => {
   const result = ok(parse(text));
   expect(result.root).toBe(root);
-  expect(print(result.codec)).toBe(print(codec));
+  expect(printCodec(result.codec)).toBe(printCodec(codec));
 });
 
 it.each<[string, number, Codec]>([
@@ -68,19 +68,19 @@ it.each<[string, number, Codec]>([
 ])("keeps the sign of %s", (text, root, codec) => {
   const result = ok(parse(text));
   expect(result.root).toBe(root);
-  expect(print(result.codec)).toBe(print(codec));
+  expect(printCodec(result.codec)).toBe(printCodec(codec));
 });
 
 it("skips whitespace around tokens and allows a trailing comma", () => {
   const result = ok(parse(" { a : 1b , } "));
   expect(result.root).toEqual({ a: 1 });
-  expect(print(result.codec)).toBe(print(compound({ a: byte })));
+  expect(printCodec(result.codec)).toBe(printCodec(compound({ a: byte })));
 });
 
 it("parses an empty compound", () => {
   const result = ok(parse("{}"));
   expect(result.root).toEqual({});
-  expect(print(result.codec)).toBe(print(compound({})));
+  expect(printCodec(result.codec)).toBe(printCodec(compound({})));
 });
 
 it.each<[string, Codec, unknown]>([
@@ -91,14 +91,16 @@ it.each<[string, Codec, unknown]>([
 ])("parses the array %s", (text, codec, root) => {
   const result = ok(parse(text));
   expect(result.root).toEqual(root);
-  expect(print(result.codec)).toBe(print(codec));
+  expect(printCodec(result.codec)).toBe(printCodec(codec));
 });
 
 it("parses lists and infers their codecs", () => {
   expect(ok(parse("[]")).codec).toEqual({ tag: 9, items: [] });
-  expect(print(ok(parse("[[],[1b]]")).codec)).toBe(print(list(list(byte))));
+  expect(printCodec(ok(parse("[[],[1b]]")).codec)).toBe(printCodec(list(list(byte))));
   const mixed = ok(parse("[{a:1},{b:2s}]"));
-  expect(print(mixed.codec)).toBe(print(list(compound({ a: optional(int), b: optional(short) }))));
+  expect(printCodec(mixed.codec)).toBe(
+    printCodec(list(compound({ a: optional(int), b: optional(short) }))),
+  );
 });
 
 it("sets __proto__ as an own key", () => {
@@ -162,11 +164,11 @@ it("accepts 512 nested lists and rejects 513", () => {
 
 it("checks against a codec like decode does", () => {
   const plainItem = ok(parse('{id:"stone",Count:1b}', Item));
-  expect(print(plainItem.codec)).toBe(print(Item));
+  expect(printCodec(plainItem.codec)).toBe(printCodec(Item));
 
   const extra = ok(parse('{id:"stone",Count:1b,Extra:2s}', Item));
   expect(extra.root).toMatchObject({ Extra: 2 });
-  expect(print(extra.codec)).toBe(print(extend(Item, { Extra: short })));
+  expect(printCodec(extra.codec)).toBe(printCodec(extend(Item, { Extra: short })));
 
   const mismatch = errorOf('{id:"stone",Count:1}', Item);
   expect(mismatch).toEqual({
