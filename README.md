@@ -276,13 +276,13 @@ Decode / encode time per call:
 
 | File             | lectern-nbt    | NBTify        | prismarine-nbt |
 | ---------------- | -------------- | ------------- | -------------- |
-| entities, 527 KB | 3.5 / 1.2 ms   | 6.1 / 3.3 ms  | 4.8 / 3.6 ms   |
-| chunks, 305 KB   | 0.10 / 0.13 ms | 1.6 / 0.38 ms | 1.1 / 0.48 ms  |
-| strings, 157 KB  | 1.1 / 0.57 ms  | 0.99 / 1.3 ms | 1.2 / 1.4 ms   |
+| entities, 527 KB | 2.4 / 1.3 ms   | 5.7 / 3.3 ms  | 4.6 / 3.5 ms   |
+| chunks, 305 KB   | 0.10 / 0.15 ms | 1.6 / 0.37 ms | 1.1 / 0.47 ms  |
+| strings, 157 KB  | 0.88 / 0.59 ms | 1.0 / 1.3 ms  | 1.1 / 1.4 ms   |
 
-lectern-nbt decodes the entities file 1.8× faster than NBTify and 1.4× faster than prismarine-nbt. The chunks file is mostly long arrays, which lectern-nbt reads as typed arrays straight from the bytes: 17× faster than NBTify. The strings file, one compound with 5,000 keys, is a tie.
+lectern-nbt decodes the entities file 2.3× faster than NBTify and 1.9× faster than prismarine-nbt. The chunks file is mostly long arrays, which lectern-nbt reads as typed arrays straight from the bytes: 17× faster than NBTify. The strings file, one compound with 5,000 keys, is 1.2× faster than NBTify.
 
-lectern-nbt encodes 2.3× to 3.7× faster than either.
+lectern-nbt encodes 2.1× to 3.2× faster than either.
 
 ### Memory
 

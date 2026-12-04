@@ -32,6 +32,20 @@ it("reads little-endian data", async () => {
   expect(doc.endian).toBe("little");
 });
 
+it.each(
+  [0, 1, 4, 16, 17, 100].flatMap((length) => [
+    [length, "big"] as const,
+    [length, "little"] as const,
+  ]),
+)("reads an int array of length %i (%s)", async (length, endian) => {
+  const value = {
+    a: Int32Array.from({ length }, (_, i) => i * (1 - 2 * (i % 2)) * 65_537),
+  };
+  const doc = decoded(await nbtify(value, endian), endian);
+  expect(firstDifference(doc.root, value)).toBeUndefined();
+  expect(Reflect.get(new Object(doc.root), "a")).toBeInstanceOf(Int32Array);
+});
+
 it("copies arrays out of a Node Buffer view without touching it", async () => {
   const value = {
     a: new Int8Array([1, -2]),

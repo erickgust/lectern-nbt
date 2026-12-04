@@ -64,6 +64,8 @@ function swap32(x: number): number {
   return ((x & 0xff) << 24) | ((x & 0xff00) << 8) | ((x >>> 8) & 0xff00) | (x >>> 24);
 }
 
+const SMALL_INT_ARRAY = 16;
+
 function copy(bytes: Uint8Array, start: number, end: number): ArrayBuffer {
   const result = new Uint8Array(end - start);
   result.set(bytes.subarray(start, end));
@@ -136,6 +138,13 @@ export function readTree(
     const length = lengthOf(bytes, view, pos, size, little);
     pos = cursor;
     return length;
+  }
+
+  function smallInts(count: number): Int32Array<ArrayBuffer> {
+    const result = new Int32Array(count);
+    for (let i = 0; i < count; i++) result[i] = view.getInt32(pos + i * 4, little);
+    pos += count * 4;
+    return result;
   }
 
   function words(count: number, pairs: boolean): Int32Array<ArrayBuffer> {
@@ -370,7 +379,7 @@ export function readTree(
       case 11: {
         codec = INT_ARRAY;
         const length = arrayLengthAt(4);
-        return words(length, false);
+        return length <= SMALL_INT_ARRAY ? smallInts(length) : words(length, false);
       }
       case 12: {
         codec = LONG_ARRAY;
