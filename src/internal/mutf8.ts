@@ -58,8 +58,14 @@ export function decodeMutf8(bytes: Uint8Array, start: number, end: number): stri
   return parts.join("");
 }
 
+const SHORT_STRING = 32;
+
+const ASCII_CODES: readonly number[][] = Array.from({ length: SHORT_STRING }, (_, length) =>
+  new Array<number>(length).fill(0),
+);
+
 function ascii(bytes: Uint8Array, start: number, end: number): string | undefined {
-  const codes = new Array<number>(end - start);
+  const codes = ASCII_CODES[end - start]!;
   for (let i = start; i < end; i++) {
     const b = bytes[i]!;
     if (b >= 0x80) return undefined;
@@ -69,7 +75,7 @@ function ascii(bytes: Uint8Array, start: number, end: number): string | undefine
 }
 
 export function decodeString(bytes: Uint8Array, start: number, end: number): string | undefined {
-  if (end - start < 32) {
+  if (end - start < SHORT_STRING) {
     const text = ascii(bytes, start, end);
     if (text !== undefined) return text;
   }

@@ -18,6 +18,23 @@ describe("decodeString", () => {
     expect(decode(mutf8.encode(text))).toBe(text);
   });
 
+  it("decodes consecutive ASCII strings of the same length", () => {
+    const encoder = new TextEncoder();
+    expect(decode(encoder.encode("ab"))).toBe("ab");
+    expect(decode(encoder.encode("cd"))).toBe("cd");
+  });
+
+  it.each([0, 1, 31, 32])("decodes ASCII of length %i", (length) => {
+    const text = "x".repeat(length);
+    expect(decode(new TextEncoder().encode(text))).toBe(text);
+  });
+
+  it("falls back after a non-ASCII byte in a short string", () => {
+    const encoder = new TextEncoder();
+    expect(decode(encoder.encode("añb"))).toBe("añb");
+    expect(decode(encoder.encode("abc"))).toBe("abc");
+  });
+
   it("keeps a leading byte order mark", () => {
     expect(decode(mutf8.encode("﻿a".repeat(20)))).toBe("﻿a".repeat(20));
   });
