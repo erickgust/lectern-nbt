@@ -77,6 +77,12 @@ it("skips whitespace around tokens and allows a trailing comma", () => {
   expect(printCodec(result.codec)).toBe(printCodec(compound({ a: byte })));
 });
 
+it("skips tabs, newlines and carriage returns", () => {
+  const result = ok(parse("\t{\r\n a :\t1b ,\n}\r"));
+  expect(result.root).toEqual({ a: 1 });
+  expect(printCodec(result.codec)).toBe(printCodec(compound({ a: byte })));
+});
+
 it("parses an empty compound", () => {
   const result = ok(parse("{}"));
   expect(result.root).toEqual({});

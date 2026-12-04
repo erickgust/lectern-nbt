@@ -74,6 +74,8 @@ export function parseSnbt(text: string): SnbtTree {
   }
 
   function space(): void {
+    const code = text.charCodeAt(pos);
+    if (code !== 32 && code !== 9 && code !== 10 && code !== 13) return;
     SPACE.lastIndex = pos;
     pos += SPACE.exec(text)![0].length;
   }
