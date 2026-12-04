@@ -109,6 +109,13 @@ it("sets __proto__ as an own key", () => {
   expect(Object.getPrototypeOf(root)).toBe(Object.prototype);
 });
 
+it("keeps keys that shadow Object.prototype members", () => {
+  const { root } = ok(parse("{constructor:1b,toString:2b,hasOwnProperty:3b}"));
+  expect(Object.keys(root)).toEqual(["constructor", "toString", "hasOwnProperty"]);
+  expect(root).toMatchObject({ constructor: 1, toString: 2, hasOwnProperty: 3 });
+  expect(Object.getPrototypeOf(root)).toBe(Object.prototype);
+});
+
 it("parses a long string with and without a codec", () => {
   const text = `"${"x".repeat(70_000)}"`;
   expect(ok(parse(text)).root).toBe("x".repeat(70_000));

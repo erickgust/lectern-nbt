@@ -185,12 +185,16 @@ export function parseSnbt(text: string): SnbtTree {
       path.push(name);
       const item = value();
       path.pop();
-      Object.defineProperty(result, name, {
-        value: item,
-        writable: true,
-        enumerable: true,
-        configurable: true,
-      });
+      if (name === "__proto__") {
+        Object.defineProperty(result, name, {
+          value: item,
+          writable: true,
+          enumerable: true,
+          configurable: true,
+        });
+      } else {
+        result[name] = item;
+      }
       shape = inference.find(shape, name, codec, false) ?? inference.add(shape, name, codec, false);
       space();
       if (text[pos] === ",") {
