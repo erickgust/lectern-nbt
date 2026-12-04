@@ -41,6 +41,14 @@ function outOfRange(expected: TagName, actual: number | bigint, offset: number, 
 
 function integer(digits: string, suffix: string, offset: number, path: Path): SnbtNumber {
   const { bits, name, codec } = INTEGER_TYPES.get(suffix.toLowerCase())!;
+  if (bits < 64 && digits.length < 16) {
+    const parsed = Number(digits);
+    const small = parsed === 0 ? 0 : parsed;
+    const limit = 2 ** (bits - 1);
+    if (small < -limit || small >= limit) outOfRange(name, small, offset, path);
+    if (bits === 8) return { value: toBrand<Byte>(small), codec };
+    return { value: bits === 16 ? toBrand<Short>(small) : toBrand<Int>(small), codec };
+  }
   const n = BigInt(digits);
   if (BigInt.asIntN(bits, n) !== n) outOfRange(name, bits === 64 ? n : Number(n), offset, path);
   if (bits === 64) return { value: toBrand<Long>(n), codec };

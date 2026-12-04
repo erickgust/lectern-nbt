@@ -37,6 +37,11 @@ it.each<[string, unknown, Codec]>([
   ["+5b", 5, byte],
   ["1s", 1, short],
   ["-2147483648", -2147483648, int],
+  ["-32768s", -32768, short],
+  ["32767s", 32767, short],
+  ["2147483647", 2147483647, int],
+  ["000000000000007b", 7, byte],
+  ["007", 7, int],
   ["1L", 1n, long],
   ["1l", 1n, long],
   ["1.5f", 1.5, float],
@@ -69,6 +74,10 @@ it.each<[string, number, Codec]>([
   const result = ok(parse(text));
   expect(result.root).toBe(root);
   expect(printCodec(result.codec)).toBe(printCodec(codec));
+});
+
+it.each(["-0b", "-0s", "-0", "+0", "-000"])("parses %s as positive zero", (text) => {
+  expect(Object.is(ok(parse(text)).root, 0)).toBe(true);
 });
 
 it("skips whitespace around tokens and allows a trailing comma", () => {
@@ -138,6 +147,13 @@ it.each<[string, ParseError]>([
   ["{a:1b}}", { kind: "InvalidSnbt", offset: 6, path: [] }],
   ["[B;1b", { kind: "InvalidSnbt", offset: 5, path: [] }],
   ["300b", { kind: "OutOfRange", expected: "byte", value: 300, offset: 0, path: [] }],
+  ["-129b", { kind: "OutOfRange", expected: "byte", value: -129, offset: 0, path: [] }],
+  ["32768s", { kind: "OutOfRange", expected: "short", value: 32768, offset: 0, path: [] }],
+  [
+    "999999999999999",
+    { kind: "OutOfRange", expected: "int", value: 999999999999999, offset: 0, path: [] },
+  ],
+  ["-2147483649", { kind: "OutOfRange", expected: "int", value: -2147483649, offset: 0, path: [] }],
   ["2147483648", { kind: "OutOfRange", expected: "int", value: 2147483648, offset: 0, path: [] }],
   [
     "9223372036854775808L",
