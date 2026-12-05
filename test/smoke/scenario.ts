@@ -60,6 +60,10 @@ export async function scenario(): Promise<string[]> {
   const file = await read(packed.value, Player);
   expect("read gzip", file.ok && file.value.compression === "gzip");
   expect("read value", file.ok && file.value.root.Seen === root.Seen);
+  const fromBuffer = await read(packed.value.slice().buffer, Player);
+  expect("read ArrayBuffer", fromBuffer.ok && fromBuffer.value.root.Seen === root.Seen);
+  const fromBlob = await read(new Blob([packed.value.slice()]), Player);
+  expect("read Blob", fromBlob.ok && fromBlob.value.root.Seen === root.Seen);
   const bomb = await compress(new Uint8Array(1 << 20), "gzip");
   if (!bomb.ok) return [...failures, `compress: ${bomb.error.kind}`];
   const limited = await decompress(bomb.value, "gzip", { maxSize: 1000 });

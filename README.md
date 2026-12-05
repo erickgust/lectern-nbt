@@ -21,7 +21,7 @@ ESM only. TypeScript types are included.
 
 ### Read a file
 
-`read` takes the raw bytes of a file. It detects gzip, zlib or no compression, big-endian, little-endian or Bedrock varint (network) byte order, and the 8-byte header of a Bedrock `level.dat`. Raw deflate has no header to detect, so pass `compression: "deflate-raw"` for it. Detection can mistake a very small varint file for big-endian, so pass `endian: "little-varint"` when you know the format.
+`read` takes the bytes of a file as a `Uint8Array` (Node's `Buffer` is one), an `ArrayBuffer` or a `Blob`. It detects gzip, zlib or no compression, big-endian, little-endian or Bedrock varint (network) byte order, and the 8-byte header of a Bedrock `level.dat`. Raw deflate has no header to detect, so pass `compression: "deflate-raw"` for it. Detection can mistake a very small varint file for big-endian, so pass `endian: "little-varint"` when you know the format.
 
 ```ts
 import { readFile } from "node:fs/promises";
@@ -33,12 +33,13 @@ if (!file.ok) throw new Error(formatError(file.error));
 const { name, root, codec, endian, compression } = file.value;
 ```
 
-In a browser, the bytes come from `fetch` or a `File`:
+In a browser, pass what `fetch` or a file input gives you:
 
 ```ts
-const bytes = new Uint8Array(await (await fetch("level.dat")).arrayBuffer());
-const file = await read(bytes);
+const file = await read(await (await fetch("level.dat")).arrayBuffer());
 ```
+
+A `File` from `<input type="file">` is a `Blob`, so `read(input.files[0])` works too.
 
 `root` holds the data, `name` the root tag's name (`undefined` for a nameless root), and `codec` the shape of the data. `endian` and `compression` record how the file was stored, so `write` can put it back the same way.
 
@@ -221,7 +222,7 @@ for (let at = 0; at < levelDbValue.length;) {
 
 | Function                                                                        | What it does                                                                                                                                                                                                                             |
 | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `read(bytes, codec?, { compression?, endian?, nameless?, maxSize? })`           | Detect, decompress and decode a whole file. Async.                                                                                                                                                                                       |
+| `read(data, codec?, { compression?, endian?, nameless?, maxSize? })`            | Detect, decompress and decode a whole file from a `Uint8Array`, `ArrayBuffer` or `Blob`. Async.                                                                                                                                          |
 | `write(file)`                                                                   | Encode and compress a file with its own codec, byte order and compression. Async.                                                                                                                                                        |
 | `decode(bytes, codec?, { endian?, nameless? })`                                 | Decode uncompressed bytes. Without a codec, infers one.                                                                                                                                                                                  |
 | `decodeFirst(bytes, codec?, { endian?, nameless? })`                            | Decode the root at the start of the bytes. Returns the document and how many bytes it read.                                                                                                                                              |
@@ -253,6 +254,7 @@ for (let at = 0; at < levelDbValue.length;) {
 | `OutOfRange`, `StringTooLong`                                                 | A number or string can't be written, an SNBT number doesn't fit its type, or `stringify` meets a NaN or infinite float or double. A string is too long past 65,535 bytes, or 4,294,967,295 in varint mode. `validate` always uses the 65,535-byte limit. |
 | `UnknownFormat`, `CompressionFailed`                                          | The file isn't recognised, or decompression failed.                                                                                                                                                                                                      |
 | `TooLarge`                                                                    | Decompressing would produce more than `maxSize` bytes: 256 MiB unless set, and `Infinity` turns the limit off.                                                                                                                                           |
+| `BlobUnreadable`                                                              | `read` couldn't read the bytes of a `Blob`, for example a `File` deleted from disk.                                                                                                                                                                      |
 
 Errors `parse` finds by checking against a codec have no `offset`.
 

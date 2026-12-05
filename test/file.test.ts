@@ -117,6 +117,28 @@ it.each([
   expect(await read(bytes)).toEqual({ ok: false, error: { kind, path: [] } });
 });
 
+it("reads an ArrayBuffer", async () => {
+  const arrayBuffer = new Uint8Array(gzipSync(entities)).buffer;
+  const file = ok(await read(arrayBuffer));
+  expect(file.compression).toBe("gzip");
+  expect(firstDifference(file.root, ok(await read(entities)).root)).toBeUndefined();
+});
+
+it("reads a Blob typed by a codec", async () => {
+  const bytes = ok(
+    await write({ name: "", root: item, codec: Item, endian: "big", compression: "gzip" }),
+  );
+  const file = ok(await read(new Blob([bytes.slice()]), Item));
+  expect(file.root.id).toBe("minecraft:stone");
+});
+
+it("reports a Blob that can't be read", async () => {
+  const broken = Object.assign(new Blob([]), {
+    arrayBuffer: () => Promise.reject(new Error("gone")),
+  });
+  expect(await read(broken)).toEqual({ ok: false, error: { kind: "BlobUnreadable", path: [] } });
+});
+
 const tooLarge = { ok: false, error: { kind: "TooLarge", path: [] } };
 
 const zeros = new Uint8Array(1 << 20);
@@ -226,6 +248,8 @@ it("reports a truncated nameless file as an error", async () => {
 test.prop([fc.uint8Array({ maxLength: 64 })])("never rejects", async (bytes) => {
   expect(typeof (await read(bytes, { nameless: true })).ok).toBe("boolean");
   expect(typeof (await read(bytes)).ok).toBe("boolean");
+  expect(typeof (await read(bytes.slice().buffer)).ok).toBe("boolean");
+  expect(typeof (await read(new Blob([bytes.slice()]))).ok).toBe("boolean");
   expect(typeof (await read(new Uint8Array([0x1f, 0x8b, ...bytes]))).ok).toBe("boolean");
   expect(typeof (await decompress(bytes, "zlib")).ok).toBe("boolean");
   expect(typeof (await decompress(bytes, "deflate-raw")).ok).toBe("boolean");

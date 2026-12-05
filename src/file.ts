@@ -13,6 +13,23 @@ export interface ReadOptions {
   readonly maxSize?: number;
 }
 
+type Source = Uint8Array | ArrayBuffer | Blob;
+
+const blobUnreadable: Result<never, ReadError> = {
+  ok: false,
+  error: { kind: "BlobUnreadable", path: [] },
+};
+
+async function bytesOf(source: Source): Promise<Uint8Array | undefined> {
+  if (source instanceof Uint8Array) return source;
+  if (!(source instanceof Blob)) return new Uint8Array(source);
+  try {
+    return new Uint8Array(await source.arrayBuffer());
+  } catch {
+    return undefined;
+  }
+}
+
 async function readNameless(
   bytes: Uint8Array,
   codec: Codec | undefined,
@@ -27,16 +44,18 @@ async function readNameless(
 }
 
 export function read<C extends Codec>(
-  bytes: Uint8Array,
+  source: Source,
   codec: C,
   options?: ReadOptions,
 ): Promise<Result<NbtFile<C>, ReadError>>;
-export function read(bytes: Uint8Array, options?: ReadOptions): Promise<Result<NbtFile, ReadError>>;
+export function read(source: Source, options?: ReadOptions): Promise<Result<NbtFile, ReadError>>;
 export async function read(
-  bytes: Uint8Array,
+  source: Source,
   first?: Codec | ReadOptions,
   second?: ReadOptions,
 ): Promise<Result<NbtFile, ReadError>> {
+  const bytes = await bytesOf(source);
+  if (bytes === undefined) return blobUnreadable;
   const { codec, options } = codecOrOptions(first, second);
   if (options.nameless === true) return readNameless(bytes, codec, options);
   let { compression, endian } = options;

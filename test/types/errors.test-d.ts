@@ -30,7 +30,7 @@ test("each error alias holds exactly its kinds", () => {
   expectTypeOf<DecodeError["kind"]>().toEqualTypeOf<Decode>();
   expectTypeOf<DecodeFirstError["kind"]>().toEqualTypeOf<Exclude<Decode, "TrailingBytes">>();
   expectTypeOf<ReadError["kind"]>().toEqualTypeOf<
-    Decode | "UnknownFormat" | "CompressionFailed" | "TooLarge"
+    Decode | "UnknownFormat" | "CompressionFailed" | "TooLarge" | "BlobUnreadable"
   >();
   expectTypeOf<EncodeError["kind"]>().toEqualTypeOf<Encode>();
   expectTypeOf<WriteError["kind"]>().toEqualTypeOf<Encode | "CompressionFailed">();
@@ -43,7 +43,13 @@ test("each error alias holds exactly its kinds", () => {
   expectTypeOf<CompressionError["kind"]>().toEqualTypeOf<"CompressionFailed">();
   expectTypeOf<DecompressError["kind"]>().toEqualTypeOf<"CompressionFailed" | "TooLarge">();
   expectTypeOf<NbtError["kind"]>().toEqualTypeOf<
-    Decode | Encode | "InvalidSnbt" | "UnknownFormat" | "CompressionFailed" | "TooLarge"
+    | Decode
+    | Encode
+    | "InvalidSnbt"
+    | "UnknownFormat"
+    | "CompressionFailed"
+    | "TooLarge"
+    | "BlobUnreadable"
   >();
 });
 
