@@ -1,7 +1,6 @@
 import type { Codec, Endian, NbtDocument } from "./codec.js";
 import { ReadFailure, toError, trailingBytes } from "./internal/checks.js";
 import { codecOrOptions } from "./internal/overload.js";
-import { locate } from "./internal/path.js";
 import { readTree } from "./internal/reader.js";
 import type { DecodeError, DecodeFirstError, Result } from "./result.js";
 
@@ -62,8 +61,7 @@ function decodeStart(
     return { ok: true, value: { doc: { name, root, codec, endian }, length: end } };
   } catch (error) {
     if (!(error instanceof ReadFailure)) throw error;
-    const located = locate(bytes, endian, expected, nameless);
-    return { ok: false, error: toError(error, typeof located === "number" ? [] : located.path) };
+    return { ok: false, error: toError(error, error.path.toReversed()) };
   }
 }
 

@@ -103,6 +103,12 @@ export function readTree(
   let depth = 0;
   let codec: Codec = BYTE;
 
+  function failed(error: unknown, step: string | number): unknown {
+    const failure = error instanceof RangeError ? new ReadFailure("UnexpectedEnd", pos) : error;
+    if (failure instanceof ReadFailure) failure.path.push(step);
+    return failure;
+  }
+
   function string(): string {
     const end = stringEnd(bytes, view, pos, little);
     const text = textAt(bytes, pos, cursor, end);
@@ -163,6 +169,14 @@ export function readTree(
     return result;
   }
 
+  function element(type: number, index: number): NbtValue {
+    try {
+      return payload(type);
+    } catch (error) {
+      throw failed(error, index);
+    }
+  }
+
   function list(): NbtValue[] {
     const length = header(bytes, view, pos, little);
     const type = bytes[pos]!;
@@ -173,15 +187,15 @@ export function readTree(
       return items;
     }
     if (type !== 9 && type !== 10) {
-      for (let i = 0; i < length; i++) items[i] = payload(type);
+      for (let i = 0; i < length; i++) items[i] = element(type, i);
       codec = listOf(codec);
       return items;
     }
-    items[0] = payload(type);
+    items[0] = element(type, 0);
     const first = codec;
     let codecs: Codec[] | undefined;
     for (let i = 1; i < length; i++) {
-      items[i] = payload(type);
+      items[i] = element(type, i);
       if (codecs !== undefined) codecs.push(codec);
       else if (codec !== first) {
         codecs = new Array<Codec>(i).fill(first);
@@ -198,10 +212,15 @@ export function readTree(
     for (let type = entryTag(bytes, pos); type !== 0; type = entryTag(bytes, pos)) {
       const start = pos++;
       const key = string();
-      const value = payload(type);
+      let value: NbtValue;
+      try {
+        value = payload(type);
+      } catch (error) {
+        throw failed(error, key);
+      }
       let next = find(shape, key, codec, false);
       if (next === undefined) {
-        if (Object.hasOwn(result, key)) fail("DuplicateKey", start);
+        if (Object.hasOwn(result, key)) throw failed(new ReadFailure("DuplicateKey", start), key);
         next = add(shape, key, codec, false);
       }
       if (next.proto) assign(result, key, value);
@@ -227,22 +246,27 @@ export function readTree(
     expectItem(item, type, length, pos);
     pos = cursor;
     const items = new Array<NbtValue>(length);
-    if (type !== 9 && type !== 10) {
-      for (let i = 0; i < length; i++) items[i] = payload(type);
-      codec = listCodec;
-      return items;
-    }
-    let codecs: Codec[] | undefined;
-    for (let i = 0; i < length; i++) {
-      items[i] = typed(type, item);
-      if (codecs !== undefined) codecs.push(codec);
-      else if (codec !== item) {
-        codecs = new Array<Codec>(i).fill(item);
-        codecs.push(codec);
+    let i = 0;
+    try {
+      if (type !== 9 && type !== 10) {
+        for (; i < length; i++) items[i] = payload(type);
+        codec = listCodec;
+        return items;
       }
+      let codecs: Codec[] | undefined;
+      for (; i < length; i++) {
+        items[i] = typed(type, item);
+        if (codecs !== undefined) codecs.push(codec);
+        else if (codec !== item) {
+          codecs = new Array<Codec>(i).fill(item);
+          codecs.push(codec);
+        }
+      }
+      codec = codecs === undefined ? listCodec : listOfEach(codecs);
+      return items;
+    } catch (error) {
+      throw failed(error, i);
     }
-    codec = codecs === undefined ? listCodec : listOfEach(codecs);
-    return items;
   }
 
   function typedItems(mixed: MixedListCodec): NbtValue[] {
@@ -253,14 +277,19 @@ export function readTree(
     pos = cursor;
     const items = new Array<NbtValue>(length);
     let codecs: Codec[] | undefined;
-    for (let i = 0; i < length; i++) {
-      const item = mixed.items[i]!;
-      items[i] = typed(type, item);
-      if (codecs !== undefined) codecs.push(codec);
-      else if (codec !== item) {
-        codecs = mixed.items.slice(0, i);
-        codecs.push(codec);
+    let i = 0;
+    try {
+      for (; i < length; i++) {
+        const item = mixed.items[i]!;
+        items[i] = typed(type, item);
+        if (codecs !== undefined) codecs.push(codec);
+        else if (codec !== item) {
+          codecs = mixed.items.slice(0, i);
+          codecs.push(codec);
+        }
       }
+    } catch (error) {
+      throw failed(error, i);
     }
     codec = codecs === undefined ? mixed : listOfEach(codecs);
     return items;
@@ -275,36 +304,40 @@ export function readTree(
     let next = 0;
     let seen = 0;
     let ordered = true;
-    for (let type = entryTag(bytes, pos); type !== 0; type = entryTag(bytes, pos)) {
-      const start = pos++;
-      const key = string();
-      const inOrder = keys[next] === key;
-      ordered &&= inOrder;
-      const index = inOrder ? next : fieldIndex(indexes, compoundCodec, key);
-      let value: NbtValue;
-      if (index === -1) {
-        if (compoundCodec.strict) fail("UnknownKey", start);
-        value = payload(type);
-        (extraKeys ??= []).push(key);
-        extraCodecs.push(codec);
-      } else {
-        const field = codecs[index]!;
-        expectTag(field.tag, type, start);
-        value = typed(type, field);
-        if (codec !== field) (resolved ??= [...codecs])[index] = codec;
-        next = index + 1;
-        seen++;
+    let key: string | undefined;
+    try {
+      for (let type = entryTag(bytes, pos); type !== 0; type = entryTag(bytes, pos)) {
+        const start = pos++;
+        key = string();
+        const inOrder = keys[next] === key;
+        ordered &&= inOrder;
+        const index = inOrder ? next : fieldIndex(indexes, compoundCodec, key);
+        let value: NbtValue;
+        if (index === -1) {
+          if (compoundCodec.strict) fail("UnknownKey", start);
+          value = payload(type);
+          (extraKeys ??= []).push(key);
+          extraCodecs.push(codec);
+        } else {
+          const field = codecs[index]!;
+          expectTag(field.tag, type, start);
+          value = typed(type, field);
+          if (codec !== field) (resolved ??= [...codecs])[index] = codec;
+          next = index + 1;
+          seen++;
+        }
+        if (!ordered && Object.hasOwn(result, key)) fail("DuplicateKey", start);
+        if (key === "__proto__") assign(result, key, value);
+        else result[key] = value;
+        key = undefined;
       }
-      if (!ordered && Object.hasOwn(result, key)) fail("DuplicateKey", start);
-      if (key === "__proto__") assign(result, key, value);
-      else result[key] = value;
+    } catch (error) {
+      throw key === undefined ? error : failed(error, key);
     }
     const end = pos++;
-    if (
-      seen < keys.length &&
-      missingKey(compoundCodec, (i) => Object.hasOwn(result, keys[i]!)) !== -1
-    ) {
-      fail("MissingKey", end);
+    if (seen < keys.length) {
+      const missing = missingKey(compoundCodec, (i) => Object.hasOwn(result, keys[i]!));
+      if (missing !== -1) throw failed(new ReadFailure("MissingKey", end), keys[missing]!);
     }
     codec =
       resolved === undefined && extraKeys === undefined

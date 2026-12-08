@@ -19,6 +19,7 @@ export class ReadFailure extends Error {
   readonly offset: number;
   readonly expected: number;
   readonly found: number;
+  readonly path: (string | number)[] = [];
 
   constructor(kind: ReadKind, offset: number, expected = 0, found = 0) {
     super(`${kind} at ${offset}`);
