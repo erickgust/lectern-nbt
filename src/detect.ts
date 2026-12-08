@@ -1,12 +1,18 @@
-import type { Endian } from "./codec.js";
+import type { Compression, Endian } from "./codec.js";
+import { decompress } from "./compression.js";
+import type { ReadOptions } from "./file.js";
 import { toBrand, type Int } from "./internal/brand.js";
 import { ReadFailure, cursor, uvarint32 } from "./internal/checks.js";
 import { isValidString } from "./internal/mutf8.js";
-import type { DetectError, Result } from "./result.js";
+import type { DecompressError, DetectError, Result } from "./result.js";
+
+type Body = { readonly endian: Endian; readonly storageVersion?: Int };
 
 export type Format =
   | { readonly compression: "gzip" | "zlib" }
   | { readonly compression: "none"; readonly endian: Endian; readonly storageVersion?: Int };
+
+export type Resolved = Body & { readonly compression: Compression; readonly payload: Uint8Array };
 
 function u16(bytes: Uint8Array, at: number, little: boolean): number {
   const a = bytes[at] ?? 0;
@@ -64,20 +70,27 @@ function plausibleVarint(bytes: Uint8Array): boolean {
   return plausibleVarintString(bytes, end + 1) !== undefined;
 }
 
-export function headerOf(bytes: Uint8Array): Int | undefined {
+function headerOf(bytes: Uint8Array): Int | undefined {
   if (bytes.length < 8) return undefined;
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (view.getUint32(4, true) !== bytes.length - 8) return undefined;
   return plausible(bytes.subarray(8), true) ? toBrand<Int>(view.getInt32(0, true)) : undefined;
 }
 
-export function endianOf(bytes: Uint8Array): Endian | undefined {
+function endianOf(bytes: Uint8Array): Endian | undefined {
   if (plausible(bytes, false)) return "big";
   if (plausible(bytes, true)) return "little";
   return plausibleVarint(bytes) ? "little-varint" : undefined;
 }
 
-export function compressionOf(bytes: Uint8Array): "gzip" | "zlib" | undefined {
+function bodyOf(bytes: Uint8Array, endian?: Endian): Body | undefined {
+  const storageVersion = endian === undefined || endian === "little" ? headerOf(bytes) : undefined;
+  if (storageVersion !== undefined) return { endian: "little", storageVersion };
+  const found = endian ?? endianOf(bytes);
+  return found === undefined ? undefined : { endian: found };
+}
+
+function compressionOf(bytes: Uint8Array): "gzip" | "zlib" | undefined {
   if (bytes[0] === 0x1f && bytes[1] === 0x8b) return "gzip";
   const flags = bytes[1];
   if (bytes[0] === 0x78 && flags !== undefined && (0x7800 + flags) % 31 === 0) return "zlib";
@@ -87,11 +100,26 @@ export function compressionOf(bytes: Uint8Array): "gzip" | "zlib" | undefined {
 export function detect(bytes: Uint8Array): Result<Format, DetectError> {
   const compression = compressionOf(bytes);
   if (compression !== undefined) return { ok: true, value: { compression } };
-  const storageVersion = headerOf(bytes);
-  if (storageVersion !== undefined) {
-    return { ok: true, value: { compression: "none", endian: "little", storageVersion } };
-  }
-  const endian = endianOf(bytes);
-  if (endian === undefined) return { ok: false, error: { kind: "UnknownFormat", path: [] } };
-  return { ok: true, value: { compression: "none", endian } };
+  const body = bodyOf(bytes);
+  if (body === undefined) return { ok: false, error: { kind: "UnknownFormat", path: [] } };
+  return { ok: true, value: { compression: "none", ...body } };
+}
+
+export async function resolveFormat(
+  bytes: Uint8Array,
+  options: Partial<ReadOptions>,
+): Promise<Result<Resolved, DetectError | DecompressError>> {
+  const nameless = options.nameless === true;
+  const format = options.compression === undefined && !nameless ? detect(bytes) : undefined;
+  if (format?.ok === false) return format;
+  const compression =
+    options.compression ?? format?.value.compression ?? compressionOf(bytes) ?? "none";
+  const raw = await decompress(bytes, compression, options);
+  if (!raw.ok) return raw;
+  const { endian } = options;
+  const body = nameless
+    ? { endian: endian ?? "big" }
+    : (bodyOf(raw.value, endian) ?? { endian: "big" });
+  const payload = body.storageVersion === undefined ? raw.value : raw.value.subarray(8);
+  return { ok: true, value: { ...body, compression, payload } };
 }

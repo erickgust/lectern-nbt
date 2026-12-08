@@ -1,7 +1,7 @@
 import type { Codec, Compression, Endian, NbtFile } from "./codec.js";
-import { compress, decompress } from "./compression.js";
+import { compress } from "./compression.js";
 import { decodeWith } from "./decode.js";
-import { compressionOf, detect, endianOf, headerOf } from "./detect.js";
+import { resolveFormat } from "./detect.js";
 import { encode } from "./encode.js";
 import { codecOrOptions } from "./internal/overload.js";
 import type { ReadError, Result, WriteError } from "./result.js";
@@ -30,19 +30,6 @@ async function bytesOf(source: Source): Promise<Uint8Array | undefined> {
   }
 }
 
-async function readNameless(
-  bytes: Uint8Array,
-  codec: Codec | undefined,
-  options: Partial<ReadOptions>,
-): Promise<Result<NbtFile, ReadError>> {
-  const compression = options.compression ?? compressionOf(bytes) ?? "none";
-  const raw = await decompress(bytes, compression, options);
-  if (!raw.ok) return raw;
-  const doc = decodeWith(raw.value, codec, options.endian ?? "big", true);
-  if (!doc.ok) return doc;
-  return { ok: true, value: { ...doc.value, compression } };
-}
-
 export function read<C extends Codec>(
   source: Source,
   codec: C,
@@ -57,26 +44,12 @@ export async function read(
   const bytes = await bytesOf(source);
   if (bytes === undefined) return blobUnreadable;
   const { codec, options } = codecOrOptions(first, second);
-  if (options.nameless === true) return readNameless(bytes, codec, options);
-  let { compression, endian } = options;
-  if (compression === undefined) {
-    const format = detect(bytes);
-    if (!format.ok) return format;
-    compression = format.value.compression;
-    if (format.value.compression === "none") endian ??= format.value.endian;
-  }
-  const raw = await decompress(bytes, compression, options);
-  if (!raw.ok) return raw;
-  const storageVersion =
-    endian === undefined || endian === "little" ? headerOf(raw.value) : undefined;
-  if (storageVersion !== undefined) {
-    const doc = decodeWith(raw.value.subarray(8), codec, "little");
-    if (!doc.ok) return doc;
-    return { ok: true, value: { ...doc.value, compression, storageVersion } };
-  }
-  const doc = decodeWith(raw.value, codec, endian ?? endianOf(raw.value) ?? "big");
+  const format = await resolveFormat(bytes, options);
+  if (!format.ok) return format;
+  const { payload, ...file } = format.value;
+  const doc = decodeWith(payload, codec, file.endian, options.nameless === true);
   if (!doc.ok) return doc;
-  return { ok: true, value: { ...doc.value, compression } };
+  return { ok: true, value: { ...doc.value, ...file } };
 }
 
 function withHeader(storageVersion: number, body: Uint8Array): Uint8Array {
