@@ -1,6 +1,6 @@
 # Glossary
 
-**Tag**: the type of an NBT value, written in the bytes as an id from 0 (`end`) to 12 (`longArray`). Every fact about a tag id, such as its name and its sizes, lives in `src/internal/tags.ts`.
+**Tag**: the type of an NBT value, written in the bytes as an id from 0 (`end`) to 12 (`longArray`). The tag tables (names, sizes and the last tag id) live in `src/internal/tags.ts`.
 
 **Leaf**: a tag that holds no other tags: every tag except `end`, `list` and `compound`. A leaf's name is also the name of its exported codec builder, so `printCodec` prints `int` for an int codec.
 
