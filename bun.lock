@@ -20,6 +20,7 @@
         "playwright": "1.65.1",
         "prismarine-nbt": "2.8.0",
         "publint": "0.3.25",
+        "rolldown": "1.2.19",
         "tsrs": "7.1.0-beta.tsrs3",
         "typescript": "7.0.2",
         "typescript6": "npm:typescript@6.0.3",
