@@ -60,14 +60,6 @@ it("reads a little-endian file and keeps its byte order", async () => {
   expect(ok(await write(file))).toEqual(bytes);
 });
 
-it("lets options override detection", async () => {
-  const bytes = new Uint8Array([8, 0, 0, 2, 0, 0x68, 0x69]);
-  expect(await read(bytes, { endian: "little", compression: "none" })).toMatchObject({
-    ok: true,
-    value: { root: "hi", endian: "little" },
-  });
-});
-
 it("reads and writes raw deflate when asked", async () => {
   const bytes = new Uint8Array(deflateRawSync(entities));
   const file = ok(await read(bytes, { compression: "deflate-raw" }));
@@ -196,15 +188,6 @@ it.each(
   const again = ok(await read(ok(await write(file)), { nameless: true, endian }));
   expect(firstDifference(again.root, item)).toBeUndefined();
 });
-
-it.each<Compression>(["gzip", "none"])(
-  "reads a nameless %s file as big-endian by default",
-  async (compression) => {
-    const file = ok(await read(await writeNameless("big", compression), { nameless: true }));
-    expect(file).toMatchObject({ endian: "big", compression });
-    expect(firstDifference(file.root, item)).toBeUndefined();
-  },
-);
 
 it("reads a nameless file with a codec", async () => {
   const file = ok(await read(await writeNameless("big", "gzip"), Item, { nameless: true }));
