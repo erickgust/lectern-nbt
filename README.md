@@ -298,6 +298,22 @@ Heap and array buffer memory retained by the decoded result, as a multiple of th
 
 lectern-nbt keeps half the memory of the others on the entities file. On the strings file it keeps more than NBTify, because the inferred codec holds an entry per key. Decoding with a codec avoids building one.
 
+### Bundle size
+
+What a web app ships, by what it imports. Minified with rolldown 1.2.19 and gzipped:
+
+| Imports                                        | Minified | Gzipped |
+| ---------------------------------------------- | -------- | ------- |
+| everything                                     | 32.6 kB  | 11.7 kB |
+| `read`                                         | 17.0 kB  | 6.4 kB  |
+| `read`, `write`                                | 22.1 kB  | 8.1 kB  |
+| `read`, `write`, codec builders, `formatError` | 24.1 kB  | 8.8 kB  |
+| `decode`                                       | 13.9 kB  | 5.4 kB  |
+| `check`                                        | 7.2 kB   | 3.1 kB  |
+| `parse`, `stringify`                           | 24.9 kB  | 9.2 kB  |
+
+`bun run bench:size` prints these numbers, and CI fails when one goes over its budget in `bench/size.ts`.
+
 ## Compared with other libraries
 
 lectern-nbt is built around codecs, typed results and plain values. NBTify and prismarine-nbt cover more of the wire formats Minecraft uses.

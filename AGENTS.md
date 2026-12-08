@@ -8,7 +8,7 @@ A TypeScript library for reading and writing Minecraft's NBT format. ESM only, n
 - `src/internal/`: the reader (`reader.ts`), writer (`writer.ts`), error-path walker (`path.ts`), codec inference (`infer.ts`), shared checks (`checks.ts`), MUTF-8 (`mutf8.ts`) and number brands (`brand.ts`), and the SNBT parser (`snbt-parse.ts`) and printer (`snbt-stringify.ts`).
 - `src/cli/`: the `lectern-nbt` command (Node only). `tsconfig.build.json` excludes it and `tsconfig.cli.json` compiles it, so the library never sees Node types.
 - `test/*.test.ts`: unit tests (Node). `test/types/`: type tests. `test/smoke/`: one scenario run on Node, Firefox, Bun and Deno. `test/consumer/`: checks the built `.d.ts` with TypeScript 6. `test/fixtures/`: real NBT files from other tools, with sources and licenses in its README.
-- `bench/`: speed (`speed.bench.ts`), retained memory (`memory.ts`), the CI speed guard (`guard.ts`), and the synthetic fixtures in `bench/fixtures/`. Don't regenerate those fixtures; tests and the guard depend on their exact bytes.
+- `bench/`: speed (`speed.bench.ts`), retained memory (`memory.ts`), the CI speed guard (`guard.ts`), the bundle size guard (`size.ts`), and the synthetic fixtures in `bench/fixtures/`. Don't regenerate those fixtures; tests and the guard depend on their exact bytes.
 
 ## Commands
 
@@ -29,9 +29,10 @@ Run every benchmark under a memory cap. Uncapped runs have crashed the machine:
 ```sh
 systemd-run --user --scope -q -p MemoryMax=1G -p MemorySwapMax=0 timeout 300 node --max-old-space-size=512 --import ./bench/resolve-ts.ts bench/guard.ts
 systemd-run --user --scope -q -p MemoryMax=1G -p MemorySwapMax=0 timeout 120 node --max-old-space-size=512 --expose-gc --import ./bench/resolve-ts.ts bench/memory.ts
+systemd-run --user --scope -q -p MemoryMax=1G -p MemorySwapMax=0 timeout 120 node --max-old-space-size=512 bench/size.ts
 ```
 
-Changes to `src/internal/reader.ts`, `writer.ts`, `path.ts` or `infer.ts` must keep the speed guard passing. Check `bench/memory.ts` as well.
+Changes to `src/internal/reader.ts`, `writer.ts`, `path.ts` or `infer.ts` must keep the speed guard passing. Check `bench/memory.ts` as well. Changes to `src/` must keep `bench/size.ts` passing. Raise a budget only in the commit that needs it, and say why in the commit message body.
 
 ## Rules
 
