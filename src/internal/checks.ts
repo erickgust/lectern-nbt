@@ -3,17 +3,7 @@ import type { DecodeError, DecodeFirstError, Path } from "../result.js";
 import { decodeString } from "./mutf8.js";
 import { LAST_TAG, MIN_SIZE, MIN_SIZE_VARINT, TAG_NAMES } from "./tags.js";
 
-export type ReadKind =
-  | "UnexpectedEnd"
-  | "BadTag"
-  | "NegativeLength"
-  | "InvalidString"
-  | "DuplicateKey"
-  | "TooDeep"
-  | "TagMismatch"
-  | "MissingKey"
-  | "UnknownKey"
-  | "InvalidVarint";
+export type ReadKind = DecodeFirstError["kind"];
 
 export class ReadFailure extends Error {
   readonly kind: ReadKind;
