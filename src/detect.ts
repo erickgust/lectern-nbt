@@ -4,6 +4,7 @@ import type { ReadOptions } from "./file.js";
 import { toBrand, type Int } from "./internal/brand.js";
 import { ReadFailure, cursor, uvarint32 } from "./internal/checks.js";
 import { isValidString } from "./internal/mutf8.js";
+import { LAST_TAG } from "./internal/tags.js";
 import type { DecompressError, DetectError, Result } from "./result.js";
 
 type Body = { readonly endian: Endian; readonly storageVersion?: Int };
@@ -28,12 +29,12 @@ function plausibleString(bytes: Uint8Array, at: number, little: boolean): number
 
 function plausible(bytes: Uint8Array, little: boolean): boolean {
   const type = bytes[0] ?? 0;
-  if (type < 1 || type > 12) return false;
+  if (type < 1 || type > LAST_TAG) return false;
   const end = plausibleString(bytes, 1, little);
   if (end === undefined) return false;
   if (type !== 10) return true;
   const first = bytes[end];
-  if (first === undefined || first > 12) return false;
+  if (first === undefined || first > LAST_TAG) return false;
   if (first === 0) return end + 1 === bytes.length;
   return plausibleString(bytes, end + 1, little) !== undefined;
 }
@@ -60,7 +61,7 @@ function plausibleVarint(bytes: Uint8Array): boolean {
   const end = plausibleVarintString(bytes, 1);
   if (end === undefined) return false;
   const first = bytes[end];
-  if (first === undefined || first > 12) return false;
+  if (first === undefined || first > LAST_TAG) return false;
   if (type === 9) {
     const length = uvarintAt(bytes, end + 1);
     if (length === undefined) return false;

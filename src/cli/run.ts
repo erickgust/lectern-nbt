@@ -1,5 +1,6 @@
 import { parseArgs } from "node:util";
 import { formatError, printCodec, read, stringify } from "../index.js";
+import { leafName } from "../internal/tags.js";
 import { convert } from "./convert.js";
 import type { Target } from "./convert.js";
 import { load } from "./io.js";
@@ -31,18 +32,6 @@ Writing options (convert):
 const COMMANDS = ["infer", "snbt", "check", "convert"] as const;
 const ENDIANS: ReadonlySet<string> = new Set(["big", "little", "little-varint"]);
 const COMPRESSIONS: ReadonlySet<string> = new Set(["gzip", "zlib", "deflate-raw", "none"]);
-const LEAF_NAMES: ReadonlyMap<number, string> = new Map([
-  [1, "byte"],
-  [2, "short"],
-  [3, "int"],
-  [4, "long"],
-  [5, "float"],
-  [6, "double"],
-  [7, "byteArray"],
-  [8, "string"],
-  [11, "intArray"],
-  [12, "longArray"],
-]);
 
 type Command = (typeof COMMANDS)[number];
 
@@ -82,7 +71,7 @@ function collectBuilders(codec: Codec, names: Set<string>): void {
     });
     return;
   }
-  const leaf = LEAF_NAMES.get(codec.tag);
+  const leaf = leafName(codec.tag);
   if (leaf !== undefined) names.add(leaf);
 }
 

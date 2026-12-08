@@ -1,6 +1,7 @@
 import type { Codec, CompoundCodec } from "../codec.js";
-import type { DecodeError, DecodeFirstError, Path, TagName } from "../result.js";
+import type { DecodeError, DecodeFirstError, Path } from "../result.js";
 import { decodeString } from "./mutf8.js";
+import { LAST_TAG, MIN_SIZE, MIN_SIZE_VARINT, TAG_NAMES } from "./tags.js";
 
 export type ReadKind =
   | "UnexpectedEnd"
@@ -32,22 +33,6 @@ export class ReadFailure extends Error {
 
 export const HOST_LITTLE: boolean = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1;
 
-export const TAG_NAMES: readonly TagName[] = [
-  "end",
-  "byte",
-  "short",
-  "int",
-  "long",
-  "float",
-  "double",
-  "byteArray",
-  "string",
-  "list",
-  "compound",
-  "intArray",
-  "longArray",
-];
-
 export function trailingBytes(offset: number): DecodeError {
   return { kind: "TrailingBytes", offset, path: [] };
 }
@@ -60,7 +45,6 @@ export function toError(failure: ReadFailure, path: Path): DecodeFirstError {
 }
 
 export const MAX_DEPTH = 512;
-export const MIN_SIZE: readonly number[] = [0, 1, 2, 4, 8, 4, 8, 4, 2, 5, 1, 4, 4];
 
 export function fail(kind: ReadKind, offset: number): never {
   throw new ReadFailure(kind, offset);
@@ -88,8 +72,6 @@ export function fieldIndex(indexes: Indexes, codec: CompoundCodec, key: string):
 export function missingKey(codec: CompoundCodec, has: (index: number) => boolean): number {
   return codec.optionals.findIndex((optional, i) => !optional && !has(i));
 }
-
-export const MIN_SIZE_VARINT: readonly number[] = [0, 1, 2, 1, 1, 4, 8, 1, 1, 2, 1, 1, 1];
 
 export let cursor = 0;
 
@@ -186,7 +168,7 @@ function checkHeader(
   sizes: readonly number[],
 ): number {
   if (length < 0) fail("NegativeLength", pos);
-  if (type > 12 || (type === 0 && length > 0)) fail("BadTag", pos);
+  if (type > LAST_TAG || (type === 0 && length > 0)) fail("BadTag", pos);
   if (cursor + length * sizes[type]! > bytes.length) fail("UnexpectedEnd", pos);
   return length;
 }
@@ -211,7 +193,7 @@ export function varintListHeader(bytes: Uint8Array, _view: DataView, pos: number
 export function entryTag(bytes: Uint8Array, pos: number): number {
   const type = bytes[pos];
   if (type === undefined) fail("UnexpectedEnd", pos);
-  if (type > 12) fail("BadTag", pos);
+  if (type > LAST_TAG) fail("BadTag", pos);
   return type;
 }
 

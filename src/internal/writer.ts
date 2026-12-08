@@ -1,6 +1,7 @@
 import type { Codec, CompoundCodec, Endian, ListCodec, MixedListCodec } from "../codec.js";
 import type { EncodeError, TagName } from "../result.js";
-import { HOST_LITTLE, MAX_DEPTH, TAG_NAMES, fieldIndex, type Indexes } from "./checks.js";
+import { HOST_LITTLE, MAX_DEPTH, fieldIndex, type Indexes } from "./checks.js";
+import { TAG_NAMES } from "./tags.js";
 
 type Detail<E = EncodeError> = E extends unknown ? Omit<E, "path"> : never;
 type PathKind = "MissingKey" | "UnknownKey" | "TooDeep" | "StringTooLong";

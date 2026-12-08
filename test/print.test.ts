@@ -88,3 +88,28 @@ test.prop([fc.dictionary(fc.string(), fc.constantFrom<Codec>(byte, string, list(
     expect(evaluate(printCodec(codec))).toEqual(codec);
   },
 );
+
+const isLeaf = (entry: [string, unknown]): entry is [string, Codec] =>
+  (typeof entry[1] === "function" || typeof entry[1] === "object") &&
+  entry[1] !== null &&
+  "tag" in entry[1] &&
+  entry[1].tag !== 9 &&
+  entry[1].tag !== 10;
+
+it("prints every leaf as the name of its exported builder", async () => {
+  const entries: [string, unknown][] = Object.entries(await import("../src/index.js"));
+  const leaves = entries.filter((entry): entry is [string, Codec] => isLeaf(entry));
+  expect(leaves.map(([name]) => name).toSorted()).toEqual([
+    "byte",
+    "byteArray",
+    "double",
+    "float",
+    "int",
+    "intArray",
+    "long",
+    "longArray",
+    "short",
+    "string",
+  ]);
+  for (const [name, leaf] of leaves) expect(printCodec(leaf)).toBe(name);
+});

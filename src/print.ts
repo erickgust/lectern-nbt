@@ -1,20 +1,6 @@
 import { plain, type Codec } from "./codec.js";
+import { leafName } from "./internal/tags.js";
 
-const LEAVES: readonly string[] = [
-  "",
-  "byte",
-  "short",
-  "int",
-  "long",
-  "float",
-  "double",
-  "byteArray",
-  "string",
-  "",
-  "",
-  "intArray",
-  "longArray",
-];
 const IDENTIFIER = /^[A-Za-z_$][\w$]*$/u;
 
 function property(key: string): string {
@@ -27,7 +13,7 @@ function source(codec: Codec, indent: string): string {
     if ("item" in codec) return `list(${source(codec.item, indent)})`;
     return `{ tag: 9, items: [${codec.items.map((item) => source(item, indent)).join(", ")}] }`;
   }
-  if (codec.tag !== 10) return LEAVES[codec.tag] ?? "";
+  if (codec.tag !== 10) return leafName(codec.tag) ?? "";
   const inner = `${indent}  `;
   const fields = codec.codecs.map((field, i) => {
     const value = source(field, inner);

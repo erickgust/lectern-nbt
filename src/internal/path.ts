@@ -24,10 +24,8 @@ import {
   type Indexes,
 } from "./checks.js";
 import { isValidString } from "./mutf8.js";
+import { ARRAY_SIZE, MIN_SIZE, VARINT_SIZE } from "./tags.js";
 
-const FIXED_SIZE: readonly number[] = [0, 1, 2, 4, 8, 4, 8];
-const VARINT_SIZE: readonly number[] = [0, 1, 2, -1, -1, 4, 8];
-const ARRAY_SIZE: readonly number[] = [0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 4, 8];
 const LINEAR_KEYS = 16;
 const FNV_OFFSET = -0x7ee3623b;
 const FNV_PRIME = 0x01000193;
@@ -55,7 +53,7 @@ export function locate(
   const stringEnd = varint ? varintStringAt : stringAt;
   const header = varint ? varintListHeader : listHeader;
   const lengthOf = varint ? varintArrayLength : arrayLength;
-  const sizes = varint ? VARINT_SIZE : FIXED_SIZE;
+  const sizes = varint ? VARINT_SIZE : MIN_SIZE;
   const indexes: Indexes = new Map();
   const steps: (string | number)[] = [];
   const hashes: number[] = [];

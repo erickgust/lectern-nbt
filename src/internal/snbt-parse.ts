@@ -1,5 +1,6 @@
 import type { Codec, NbtValue } from "../codec.js";
-import { MAX_DEPTH, TAG_NAMES } from "./checks.js";
+import { MAX_DEPTH } from "./checks.js";
+import { TAG_NAMES } from "./tags.js";
 import { toBrand, type Byte } from "./brand.js";
 import {
   BYTE,
