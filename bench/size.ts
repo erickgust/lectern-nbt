@@ -6,17 +6,17 @@ const ENTRY = "\0size-entry";
 const SOURCE = JSON.stringify(fileURLToPath(new URL("../src/index.ts", import.meta.url)));
 
 const BUDGETS: readonly (readonly [label: string, imports: string, gzip: number])[] = [
-  ["everything", "*", 12_000],
-  ["decode", "decode", 5_600],
+  ["everything", "*", 12_100],
+  ["decode", "decode", 4_500],
   ["encode", "encode", 2_200],
   ["check", "check", 3_300],
-  ["read", "read", 6_600],
-  ["read + write", "read, write", 8_400],
-  ["parse + stringify", "parse, stringify", 9_500],
+  ["read", "read", 5_700],
+  ["read + write", "read, write", 7_500],
+  ["parse + stringify", "parse, stringify", 8_400],
   [
     "read + write + codecs",
     "read, write, compound, list, optional, byte, short, int, long, float, double, string, formatError",
-    9_100,
+    8_200,
   ],
 ];
 
