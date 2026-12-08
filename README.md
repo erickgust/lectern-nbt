@@ -4,24 +4,31 @@ A TypeScript library for reading and writing Minecraft's NBT format. **Schemas a
 
 - **Codecs are plain data.** A codec describes the tags of a file. It survives `structuredClone` and `JSON.stringify`, so it can cross a worker boundary with the data.
 - **Data is plain JS.** Compounds are objects, lists are arrays, and arrays are typed arrays. Numbers are branded (`Byte`, `Int`, `Float`, …), so TypeScript catches a plain `20` where a `Float` belongs.
-- **Errors are values.** Every operation that can fail on data returns a `Result` with a `kind` and a `path`, such as `{ kind: "UnexpectedEnd", offset: 14, path: ["Pos", 0] }`. Only the number constructors throw, and only on values your code chose.
-- **No dependencies.** It runs on Node 22+, Bun, Deno and browsers, using `DataView`, `TextDecoder` and `DecompressionStream`.
+- **Errors are values.** Every operation that can fail on data returns a `Result` with a `kind` and a `path`, such as `{ kind: "UnexpectedEnd", offset: 14, path: ["Pos", 0] }`. Only the number and array constructors throw, and only on values your code chose.
+- **No dependencies.** It runs on Node 22+, Bun, Deno and browsers. ESM only, with TypeScript types included.
 
-This is not a drop-in replacement for NBTify or prismarine-nbt. See [Compared with other libraries](#compared-with-other-libraries).
-
-## Install
+It is not a drop-in replacement for NBTify or prismarine-nbt. See [Compared with other libraries](#compared-with-other-libraries).
 
 ```sh
 npm install lectern-nbt
 ```
 
-ESM only. TypeScript types are included.
+## Contents
 
-## Usage
+- [Read a file](#read-a-file)
+- [Describe the shape with a codec](#describe-the-shape-with-a-codec)
+- [Edit and write back](#edit-and-write-back)
+- [Handle errors](#handle-errors)
+- [Other tasks](#other-tasks): SNBT, validating values, checking bytes, network NBT
+- [Command line](#command-line)
+- [API](#api), [Errors](#errors), [Limitations](#limitations)
+- [Performance](#performance)
+- [Compared with other libraries](#compared-with-other-libraries)
+- [Roadmap](#roadmap)
 
-### Read a file
+## Read a file
 
-`read` takes the bytes of a file as a `Uint8Array` (Node's `Buffer` is one), an `ArrayBuffer` or a `Blob`. It detects gzip, zlib or no compression, big-endian, little-endian or Bedrock varint (network) byte order, and the 8-byte header of a Bedrock `level.dat`. Raw deflate has no header to detect, so pass `compression: "deflate-raw"` for it. Detection can mistake a very small varint file for big-endian, so pass `endian: "little-varint"` when you know the format.
+`read` takes a `Uint8Array` (Node's `Buffer` is one), an `ArrayBuffer` or a `Blob` (a browser `File` is one). It detects gzip, zlib or no compression, the byte order (big-endian, little-endian or Bedrock varint) and the 8-byte header of a Bedrock `level.dat`. Pass `compression: "deflate-raw"` for raw deflate, which has no header to detect, and `endian: "little-varint"` for a very small varint file, which can pass for big-endian.
 
 ```ts
 import { readFile } from "node:fs/promises";
@@ -33,33 +40,14 @@ if (!file.ok) throw new Error(formatError(file.error));
 const { name, root, codec, endian, compression } = file.value;
 ```
 
-In a browser, pass what `fetch` or a file input gives you:
-
-```ts
-const file = await read(await (await fetch("level.dat")).arrayBuffer());
-```
-
-A `File` from `<input type="file">` is a `Blob`, so `read(input.files[0])` works too.
-
 `root` holds the data, `name` the root tag's name (`undefined` for a nameless root), and `codec` the shape of the data. `endian` and `compression` record how the file was stored, so `write` can put it back the same way.
 
-### Describe the shape with a codec
+## Describe the shape with a codec
 
 Without a codec, `root` is a loose `NbtValue`. With one, `read` checks the data against it and `root` is fully typed:
 
 ```ts
-import {
-  byte,
-  compound,
-  double,
-  float,
-  int,
-  list,
-  long,
-  optional,
-  read,
-  string,
-} from "lectern-nbt";
+import { byte, compound, double, float, int, list, optional, read, string } from "lectern-nbt";
 import type { Infer } from "lectern-nbt";
 
 const Item = compound({ id: string, Count: byte, Slot: optional(byte) });
@@ -69,7 +57,6 @@ const Player = compound({
   XpLevel: int,
   Pos: list(double),
   Inventory: list(Item),
-  LastPlayed: long,
 });
 type Player = Infer<typeof Player>;
 
@@ -77,13 +64,9 @@ const file = await read(bytes, Player);
 if (file.ok) console.log(file.value.root.Inventory[0]?.id);
 ```
 
-Builders: `compound`, `list`, `optional`, `strict` (extra keys become an error), `extend`, and the leaves `byte`, `short`, `int`, `long`, `float`, `double`, `string`, `byteArray`, `intArray` and `longArray`. Keys the codec doesn't mention are kept in `root` and added to the returned `codec`, so writing back loses nothing. Wrap a compound in `strict` to reject them instead.
+Builders: `compound`, `list`, `optional`, `strict`, `extend`, and the leaves `byte`, `short`, `int`, `long`, `float`, `double`, `string`, `byteArray`, `intArray` and `longArray`. `long` values are `bigint`, and the array leaves are `Int8Array`, `Int32Array` and `BigInt64Array`. Keys the codec doesn't mention are kept in `root` and added to the returned `codec`, so writing back loses nothing. Wrap a compound in `strict` to reject them instead.
 
-`long` values are `bigint`. Byte, int and long arrays are `Int8Array`, `Int32Array` and `BigInt64Array`.
-
-### Generate a codec from a file
-
-Writing a codec by hand for a large file is tedious. Decode a sample without one and print the codec that was inferred:
+For a large file, let the library write the codec: decode a sample without one, print the inferred codec as TypeScript, and paste it into your project, for example to mark keys `optional`.
 
 ```ts
 import { decode, printCodec } from "lectern-nbt";
@@ -92,33 +75,16 @@ const doc = decode(bytes);
 if (doc.ok) console.log(printCodec(doc.value.codec));
 ```
 
-`printCodec` returns TypeScript source you can paste into your project and edit, for example to mark keys `optional`.
+## Edit and write back
 
-### Use it from the command line
-
-```sh
-npx lectern-nbt infer level.dat > level.ts
-npx lectern-nbt snbt level.dat --space 2
-npx lectern-nbt check level.dat
-npx lectern-nbt convert level.dat level.le.dat --to-endian little
-npx lectern-nbt convert item.snbt item.nbt --to-compression gzip
-```
-
-`infer` writes a TypeScript module with the codec and its `Infer` type. `snbt` prints the file as SNBT, indented by `--space`. `check` reads the file and says whether it is valid NBT. `convert` writes the file again with `--to-endian`, `--to-compression` or `--to-nameless`. A path ending in `.snbt` is read or written as SNBT text. Anything not given keeps the input's format. SNBT input becomes big-endian, uncompressed NBT with an empty root name.
-
-The format is detected. Pass `--endian big|little|little-varint` or `--compression gzip|zlib|deflate-raw|none` to override it, and `--nameless` for NBT without a root name.
-
-The command needs Node 22+. The library itself stays dependency-free and browser-ready.
-
-### Edit and write back
-
-Number leaves double as checked constructors: `int(5)`, `float(20)`, `long(5n)`, `double.of(0, 70, 0)`. `int(7.5)` is a compile error and `byte(300)` throws a `RangeError`. The array leaves build typed arrays with every element checked: `intArray(1, 2, 3)` and `intArray.from(iterable)`.
+Number leaves double as checked constructors: `int(5)`, `float(20)`, `long(5n)`, `double.of(0, 70, 0)`. Array leaves check every element: `intArray(1, 2, 3)`, `intArray.from(iterable)`. `int(7.5)` is a compile error and `byte(300)` throws a `RangeError`.
 
 ```ts
-import { byte, double, extend, float, int, write } from "lectern-nbt";
+import { writeFile } from "node:fs/promises";
+import { byte, double, extend, float, formatError, int, read, write } from "lectern-nbt";
 
 const file = await read(bytes, Player);
-if (!file.ok) throw new Error(file.error.kind);
+if (!file.ok) throw new Error(formatError(file.error));
 const { root, codec } = file.value;
 
 const saved = await write({
@@ -135,88 +101,63 @@ const saved = await write({
 if (saved.ok) await writeFile("level.dat", saved.value);
 ```
 
-`write` encodes with the file's own codec, byte order and compression, and puts back the Bedrock header if the file had one. A new key needs `extend`: without it, `write` returns an `UnknownKey` error for `Glowing`. `Health: 20` is a compile error, because a plain number isn't a `Float`.
+`write` uses the file's own codec, byte order and compression, and puts back the Bedrock header if the file had one. A new key needs `extend`, or `write` returns an `UnknownKey` error. `Health: 20` is a compile error, because a plain number isn't a `Float`.
 
-### Handle errors
+## Handle errors
 
-Each function's error type holds exactly the kinds it can return, so an exhaustive `switch` lists only cases that can happen. Every error has a `path` to the tag that failed:
+Each function's error type holds exactly the kinds it can return, so an exhaustive `switch` on `error.kind` lists only cases that can happen. Every error has a `path` to the tag that failed. `formatError` writes any error as one line, such as `TagMismatch at Pos[0]: expected float, found double (offset 14)`. See [Errors](#errors) for every kind.
 
-```ts
-import { formatError, read } from "lectern-nbt";
+## Other tasks
 
-const file = await read(bytes, Player);
-if (!file.ok) {
-  const { error } = file;
-  switch (error.kind) {
-    case "MissingKey":
-      console.error(`This isn't a player file: ${formatError(error)}`);
-      break;
-    default:
-      console.error(formatError(error));
-  }
-}
-```
+### SNBT
 
-`formatError` writes any error as one line, such as `TagMismatch at Pos[0]: expected float, found double (offset 14)`: the kind, the path with list indexes in brackets, `expected` and `found` (or the `value` that is out of range), and the `offset` when there is one.
-
-### Validate values from elsewhere
-
-Data that arrives from a worker, a form or a plugin is `unknown`. `validate` checks it against a codec with the same rules `encode` uses, and narrows the type:
-
-```ts
-import { validate } from "lectern-nbt";
-
-const player = validate(event.data, Player);
-if (player.ok) console.log(player.value.Name);
-```
-
-### Read and write SNBT
-
-SNBT is the text form of NBT, as in `{Count:1b,id:"minecraft:stone"}`. `parse` reads it into a root and its codec, the same pair `decode` gives. With a codec, it follows `decode`'s rules. `stringify` writes compact SNBT, with keys in codec order, and takes a document or a file as is. Pass `{ space: 2 }` to indent it, as with `JSON.stringify`:
+SNBT is the text form of NBT, as in `{Count:1b,id:"minecraft:stone"}`. `parse` reads it into a root and its codec, like `decode`, and follows `decode`'s rules when given a codec. `stringify` writes compact SNBT with keys in codec order, from a document or a file as is. Pass `{ space: 2 }` to indent it, as with `JSON.stringify`.
 
 ```ts
 import { encode, parse, stringify } from "lectern-nbt";
 
-const tree = parse('{Name:"Steve",Health:20f,XpLevel:3,Inventory:[]}');
 const item = parse('{id:"minecraft:stone",Count:64b}', Item);
-
-const text = stringify(file.value);
-const pretty = stringify(file.value, { space: 2 });
-if (tree.ok) {
-  const bytes = encode({ ...tree.value, name: "", endian: "big" });
-}
+if (item.ok) encode({ ...item.value, name: "", endian: "big" });
+const text = stringify(file.value, { space: 2 });
 ```
+
+### Validate values from elsewhere
+
+Data from a worker, a form or a plugin is `unknown`. `validate(event.data, Player)` checks it with the same rules `encode` uses and narrows its type.
 
 ### Check bytes without decoding
 
-`check` walks the bytes and reports the same error `decode` would, without building any values. It is 4× to 60× faster than `decode`, depending on the file:
+`check(bytes, Player)` reports the same error `decode` would, without building any values. It is 4× to 60× faster than `decode`, depending on the file. It takes uncompressed bytes, so call `decompress` first for a gzip or zlib file.
+
+### Network NBT and several roots
+
+Java network NBT (1.20.2+) has no root name. Pass `nameless: true` to `decode` or `read`: `read` can't detect it, but still detects gzip and zlib and reads big-endian unless you pass `endian`. `encode` and `write` write a nameless root when `name` is `undefined`.
+
+`decodeFirst` decodes the root at the start of the bytes and returns how many bytes it read, for NBT inside a packet or Bedrock LevelDB values that hold several roots:
 
 ```ts
-import { check, decompress } from "lectern-nbt";
-
-const raw = await decompress(bytes, "gzip");
-if (raw.ok && check(raw.value, Player).ok) console.log("valid player file");
-```
-
-### Decode network NBT and several roots
-
-Java network NBT (1.20.2+) has no root name, so pass `nameless: true`. `encode` writes no name when `name` is `undefined`. `detect` can't recognise nameless NBT, so pass `nameless: true` to `read` as well. It still detects gzip and zlib, and reads big-endian unless you pass `endian`. `write` writes a nameless root when `name` is `undefined`.
-
-`decodeFirst` decodes the root at the start of the bytes and returns how many bytes it read, for NBT inside a packet or Bedrock LevelDB values that hold several roots.
-
-```ts
-import { decode, decodeFirst, type NbtDocument } from "lectern-nbt";
-
-const item = decode(packetNbt, { nameless: true });
+import { decodeFirst, formatError, type NbtDocument } from "lectern-nbt";
 
 const roots: NbtDocument[] = [];
 for (let at = 0; at < levelDbValue.length;) {
   const next = decodeFirst(levelDbValue.subarray(at), { endian: "little" });
-  if (!next.ok) throw new Error(next.error.kind);
+  if (!next.ok) throw new Error(formatError(next.error));
   roots.push(next.value.doc);
   at += next.value.length;
 }
 ```
+
+## Command line
+
+```sh
+npx lectern-nbt infer level.dat > level.ts
+npx lectern-nbt snbt level.dat --space 2
+npx lectern-nbt check level.dat
+npx lectern-nbt convert level.dat level.le.dat --to-endian little
+npx lectern-nbt convert item.snbt item.nbt --to-compression gzip
+```
+
+`infer` writes a TypeScript module with the codec and its `Infer` type, `snbt` prints the file as SNBT, and `check` says whether it is valid NBT. `convert` writes the file again with `--to-endian`, `--to-compression` or `--to-nameless`, keeping the input's format otherwise. A `.snbt` path is read or written as SNBT, and SNBT input becomes big-endian, uncompressed NBT with an empty root name. The input format is detected. Override it with `--endian big|little|little-varint`, `--compression gzip|zlib|deflate-raw|none` or `--nameless`. The command needs Node 22+.
 
 ## API
 
@@ -242,19 +183,19 @@ for (let at = 0; at < levelDbValue.length;) {
 
 `decode`, `decodeFirst`, `check`, `encode`, `validate`, `parse`, `stringify`, `detect`, `printCodec` and `formatError` never throw, and `read`, `write`, `compress` and `decompress` never reject.
 
-| kind                                                                          | When                                                                                                                                                                                                                                                     |
-| ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `UnexpectedEnd`, `BadTag`, `NegativeLength`, `TrailingBytes`, `InvalidString` | The bytes aren't valid NBT. `decodeFirst` never returns `TrailingBytes`.                                                                                                                                                                                 |
-| `InvalidSnbt`                                                                 | The text isn't valid SNBT. `offset` is the index in the text.                                                                                                                                                                                            |
-| `DuplicateKey`                                                                | A compound repeats a key.                                                                                                                                                                                                                                |
-| `TagMismatch`                                                                 | The data disagrees with the codec, or an SNBT list or array mixes types. Includes `expected` and `found`.                                                                                                                                                |
-| `MissingKey`, `UnknownKey`                                                    | A required key is absent, or a key isn't in the codec (on encode, or under `strict`).                                                                                                                                                                    |
-| `TooDeep`                                                                     | Nesting goes past 512 levels.                                                                                                                                                                                                                            |
-| `InvalidVarint`                                                               | A varint is longer than its field allows (5 bytes for a 32-bit value, 10 for a 64-bit one), or doesn't fit it.                                                                                                                                           |
-| `OutOfRange`, `StringTooLong`                                                 | A number or string can't be written, an SNBT number doesn't fit its type, or `stringify` meets a NaN or infinite float or double. A string is too long past 65,535 bytes, or 4,294,967,295 in varint mode. `validate` always uses the 65,535-byte limit. |
-| `UnknownFormat`, `CompressionFailed`                                          | The file isn't recognised, or decompression failed.                                                                                                                                                                                                      |
-| `TooLarge`                                                                    | Decompressing would produce more than `maxSize` bytes: 256 MiB unless set, and `Infinity` turns the limit off.                                                                                                                                           |
-| `BlobUnreadable`                                                              | `read` couldn't read the bytes of a `Blob`, for example a `File` deleted from disk.                                                                                                                                                                      |
+| kind                                                                          | When                                                                                                                                                                                                                                                                                                                       |
+| ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `UnexpectedEnd`, `BadTag`, `NegativeLength`, `TrailingBytes`, `InvalidString` | The bytes aren't valid NBT. `decodeFirst` never returns `TrailingBytes`.                                                                                                                                                                                                                                                   |
+| `InvalidSnbt`                                                                 | The text isn't valid SNBT. `offset` is the index in the text.                                                                                                                                                                                                                                                              |
+| `DuplicateKey`                                                                | A compound repeats a key.                                                                                                                                                                                                                                                                                                  |
+| `TagMismatch`                                                                 | The data disagrees with the codec, or an SNBT list or array mixes types. Includes `expected` and `found`.                                                                                                                                                                                                                  |
+| `MissingKey`, `UnknownKey`                                                    | A required key is absent, or a key isn't in the codec (on encode, or under `strict`).                                                                                                                                                                                                                                      |
+| `TooDeep`                                                                     | Nesting goes past 512 levels.                                                                                                                                                                                                                                                                                              |
+| `InvalidVarint`                                                               | A varint is longer than its field allows (5 bytes for a 32-bit value, 10 for a 64-bit one), or doesn't fit it.                                                                                                                                                                                                             |
+| `OutOfRange`, `StringTooLong`                                                 | A number or string can't be written, an SNBT number doesn't fit its type, or `stringify` meets a NaN or infinite float or double. A string is too long past 65,535 bytes, or 4,294,967,295 in varint mode. `validate` always uses the 65,535-byte limit. `OutOfRange` includes `expected` and the `value` that didn't fit. |
+| `UnknownFormat`, `CompressionFailed`                                          | The file isn't recognised, or decompression failed.                                                                                                                                                                                                                                                                        |
+| `TooLarge`                                                                    | Decompressing would produce more than `maxSize` bytes: 256 MiB unless set, and `Infinity` turns the limit off.                                                                                                                                                                                                             |
+| `BlobUnreadable`                                                              | `read` couldn't read the bytes of a `Blob`, for example a `File` deleted from disk.                                                                                                                                                                                                                                        |
 
 Errors `parse` finds by checking against a codec have no `offset`.
 
@@ -268,13 +209,11 @@ Errors `parse` finds by checking against a codec have no `offset`.
 - `printCodec` can't keep the order of integer-like keys (`"0"`, `"12"`), because JavaScript orders them numerically in object literals.
 - `validate`, `encode`, `write` and `stringify` read compound fields as ordinary properties. A getter or Proxy that throws makes them throw, or makes `write` reject. Pass them plain objects.
 
-## Benchmarks
+## Performance
 
-Node 26.13, uncompressed synthetic fixtures from `bench/fixtures`, average time per call measured with mitata. NBTify 2.2.0 and prismarine-nbt 2.8.0 run on the same files. Run them with `bun run bench` and `bun run bench:memory`.
+Node 26.13, uncompressed synthetic fixtures from `bench/fixtures`, against NBTify 2.2.0 and prismarine-nbt 2.8.0. Run `bun run bench`, `bun run bench:memory` and `bun run bench:size`.
 
-### Speed
-
-Decode / encode time per call:
+Decode / encode time per call, measured with mitata:
 
 | File             | lectern-nbt    | NBTify        | prismarine-nbt |
 | ---------------- | -------------- | ------------- | -------------- |
@@ -282,13 +221,9 @@ Decode / encode time per call:
 | chunks, 305 KB   | 0.10 / 0.15 ms | 1.6 / 0.37 ms | 1.1 / 0.47 ms  |
 | strings, 157 KB  | 0.88 / 0.59 ms | 1.0 / 1.3 ms  | 1.1 / 1.4 ms   |
 
-lectern-nbt decodes the entities file 2.3× faster than NBTify and 1.9× faster than prismarine-nbt. The chunks file is mostly long arrays, which lectern-nbt reads as typed arrays straight from the bytes: 17× faster than NBTify. The strings file, one compound with 5,000 keys, is 1.2× faster than NBTify.
+The chunks file is mostly long arrays, which lectern-nbt reads as typed arrays straight from the bytes. The strings file is one compound with 5,000 keys.
 
-lectern-nbt encodes 2.1× to 3.2× faster than either.
-
-### Memory
-
-Heap and array buffer memory retained by the decoded result, as a multiple of the file size, codec included:
+Memory retained by the decoded result, codec included, and as a multiple of the file size:
 
 | File     | lectern-nbt    | NBTify         | prismarine-nbt |
 | -------- | -------------- | -------------- | -------------- |
@@ -296,11 +231,9 @@ Heap and array buffer memory retained by the decoded result, as a multiple of th
 | chunks   | 0.32 MB (1.1×) | 0.33 MB (1.1×) | 2.5 MB (8.5×)  |
 | strings  | 0.63 MB (4.1×) | 0.50 MB (3.3×) | 0.70 MB (4.6×) |
 
-lectern-nbt keeps half the memory of the others on the entities file. On the strings file it keeps more than NBTify, because the inferred codec holds an entry per key. Decoding with a codec avoids building one.
+On the strings file, the inferred codec holds an entry per key. Decoding with a codec avoids building one.
 
-### Bundle size
-
-What a web app ships, by what it imports. Minified with rolldown 1.2.19 and gzipped:
+What a web app ships, by what it imports, minified with rolldown 1.2.19 and gzipped. CI fails when one goes over its budget in `bench/size.ts`:
 
 | Imports                                        | Minified | Gzipped |
 | ---------------------------------------------- | -------- | ------- |
@@ -312,43 +245,30 @@ What a web app ships, by what it imports. Minified with rolldown 1.2.19 and gzip
 | `check`                                        | 7.2 kB   | 3.1 kB  |
 | `parse`, `stringify`                           | 21.9 kB  | 8.1 kB  |
 
-`bun run bench:size` prints these numbers, and CI fails when one goes over its budget in `bench/size.ts`.
-
 ## Compared with other libraries
 
-lectern-nbt is built around codecs, typed results and plain values. NBTify and prismarine-nbt cover more of the wire formats Minecraft uses.
+All three libraries read and write Java and Bedrock NBT, Bedrock network (varint) NBT and nameless roots, handle gzip and zlib, detect the format, and ignore trailing bytes after the root. Where they differ:
 
-| Feature                                       | lectern-nbt | NBTify 2.2 | prismarine-nbt 2.8 |
-| --------------------------------------------- | ----------- | ---------- | ------------------ |
-| Java big-endian and Bedrock little-endian NBT | ✓           | ✓          | ✓                  |
-| Detect compression and byte order             | ✓           | ✓          | ✓                  |
-| gzip and zlib                                 | ✓           | ✓          | ✓                  |
-| Raw deflate                                   | ✓           | ✓          | ✗                  |
-| Bedrock `level.dat` header                    | ✓           | ✓          | read only          |
-| Bedrock network NBT (varints)                 | ✓           | ✓          | ✓                  |
-| Nameless root (Java network NBT, 1.20.2+)     | ✓           | ✓          | ✓                  |
-| SNBT parse and stringify                      | ✓           | ✓          | ✗                  |
-| Ignore trailing bytes after the root          | ✓           | ✓          | ✓                  |
-| ProtoDef types for packet parsers             | ✗           | ✗          | ✓                  |
-| Deep equality helper                          | ✗           | ✗          | ✓                  |
-| Browsers without a bundler setup              | ✓           | ✓          | ✗                  |
-| CommonJS                                      | ✗           | ✗          | ✓                  |
-| Typed schemas (codecs)                        | ✓           | ✗          | ✗                  |
-| Errors as values, with a path                 | ✓           | ✗          | ✗                  |
-| Structure check without decoding              | ✓           | ✗          | ✗                  |
-| Validate values before writing                | ✓           | ✗          | ✗                  |
-| Generate TypeScript from a file               | ✓           | ✗          | ✗                  |
-| Limit on decompressed size                    | ✓           | ✗          | ✗                  |
+| Feature                           | lectern-nbt | NBTify 2.2 | prismarine-nbt 2.8 |
+| --------------------------------- | ----------- | ---------- | ------------------ |
+| Typed schemas (codecs)            | ✓           | ✗          | ✗                  |
+| Errors as values, with a path     | ✓           | ✗          | ✗                  |
+| Structure check without decoding  | ✓           | ✗          | ✗                  |
+| Validate values before writing    | ✓           | ✗          | ✗                  |
+| Generate TypeScript from a file   | ✓           | ✗          | ✗                  |
+| Limit on decompressed size        | ✓           | ✗          | ✗                  |
+| SNBT parse and stringify          | ✓           | ✓          | ✗                  |
+| Raw deflate                       | ✓           | ✓          | ✗                  |
+| Bedrock `level.dat` header        | ✓           | ✓          | read only          |
+| Browsers without a bundler setup  | ✓           | ✓          | ✗                  |
+| ProtoDef types for packet parsers | ✗           | ✗          | ✓                  |
+| Deep equality helper              | ✗           | ✗          | ✓                  |
+| CommonJS                          | ✗           | ✗          | ✓                  |
 
 Pick prismarine-nbt for packet parsing in a ProtoDef-based protocol stack.
 
 ## Roadmap
 
-- [x] SNBT parse / stringify
-- [x] Varint (network) NBT
-- [x] Nameless root (Java network NBT, 1.20.2+)
-- [x] LevelDB values: several roots back to back (Bedrock chunk data)
-- [ ] Region files (.mca)
-- [ ] pick: schema-guided read that skips unrequested fields (fast, lossy, not writable back)
-- [ ] oneOf codec (fields whose tag changed across Minecraft versions)
-- [x] CLI: `lectern-nbt infer level.dat > level.ts`
+- Region files (`.mca`)
+- `pick`: a schema-guided read that skips unrequested fields (fast, lossy, not writable back)
+- `oneOf` codec, for fields whose tag changed across Minecraft versions
