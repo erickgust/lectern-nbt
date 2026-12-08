@@ -1,7 +1,7 @@
 import type { Codec, Compression, Endian, NbtFile } from "./codec.js";
 import { compress } from "./compression.js";
 import { decodeWith } from "./decode.js";
-import { resolveFormat } from "./detect.js";
+import { resolveFormat, withHeader } from "./detect.js";
 import { encode } from "./encode.js";
 import { codecOrOptions } from "./internal/overload.js";
 import type { ReadError, Result, WriteError } from "./result.js";
@@ -52,15 +52,6 @@ export async function read(
   return { ok: true, value: { ...doc.value, ...file } };
 }
 
-function withHeader(storageVersion: number, body: Uint8Array): Uint8Array {
-  const bytes = new Uint8Array(body.length + 8);
-  const view = new DataView(bytes.buffer);
-  view.setInt32(0, storageVersion, true);
-  view.setUint32(4, body.length, true);
-  bytes.set(body, 8);
-  return bytes;
-}
-
 const isInt = (value: number): boolean =>
   Number.isInteger(value) && value >= -0x8000_0000 && value <= 0x7fff_ffff;
 
@@ -76,7 +67,7 @@ export async function write<C extends Codec>(
   }
   const bytes = encode(file);
   if (!bytes.ok) return bytes;
-  const body = storageVersion === undefined ? bytes.value : withHeader(storageVersion, bytes.value);
+  const body = withHeader(bytes.value, file.endian, storageVersion);
   const compressed = await compress(body, file.compression);
   return compressed;
 }

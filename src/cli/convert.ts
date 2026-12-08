@@ -43,14 +43,11 @@ async function loadSource(
 }
 
 function targetOf(source: NbtFile, target: Target): NbtFile {
-  const endian = target.endian ?? source.endian;
-  const { storageVersion, ...rest } = source;
   return {
-    ...rest,
+    ...source,
     name: target.nameless ? undefined : source.name,
-    endian,
+    endian: target.endian ?? source.endian,
     compression: target.compression ?? source.compression,
-    ...(endian === "little" && storageVersion !== undefined ? { storageVersion } : {}),
   };
 }
 

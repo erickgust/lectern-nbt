@@ -83,6 +83,20 @@ function endianOf(bytes: Uint8Array): Endian | undefined {
   return plausibleVarint(bytes) ? "little-varint" : undefined;
 }
 
+export function withHeader(
+  body: Uint8Array,
+  endian: Endian,
+  storageVersion: number | undefined,
+): Uint8Array {
+  if (storageVersion === undefined || endian !== "little") return body;
+  const bytes = new Uint8Array(body.length + 8);
+  const view = new DataView(bytes.buffer);
+  view.setInt32(0, storageVersion, true);
+  view.setUint32(4, body.length, true);
+  bytes.set(body, 8);
+  return bytes;
+}
+
 function bodyOf(bytes: Uint8Array, endian?: Endian): Body | undefined {
   const storageVersion = endian === undefined || endian === "little" ? headerOf(bytes) : undefined;
   if (storageVersion !== undefined) return { endian: "little", storageVersion };

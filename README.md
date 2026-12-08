@@ -101,7 +101,7 @@ const saved = await write({
 if (saved.ok) await writeFile("level.dat", saved.value);
 ```
 
-`write` uses the file's own codec, byte order and compression, and puts back the Bedrock header if the file had one. A new key needs `extend`, or `write` returns an `UnknownKey` error. `Health: 20` is a compile error, because a plain number isn't a `Float`.
+`write` uses the file's own codec, byte order and compression, and puts back the Bedrock header if the file had one. Only little-endian files get a header: `write` ignores `storageVersion` for the other byte orders. A new key needs `extend`, or `write` returns an `UnknownKey` error. `Health: 20` is a compile error, because a plain number isn't a `Float`.
 
 ## Handle errors
 

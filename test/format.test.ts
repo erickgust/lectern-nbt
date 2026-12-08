@@ -146,6 +146,18 @@ it.each(every(["big", "little", "little-varint"] as const, [...detected, "deflat
   },
 );
 
+it.each(every(["big", "little-varint"] as const, [...detected, "deflate-raw"] as const))(
+  "writes no Bedrock header on a %s file in %s",
+  async (endian, compression) => {
+    const file = { name: "", root: item, codec: Item, endian, compression } as const;
+    const bytes = ok(await write({ ...file, storageVersion: int(9) }));
+    expect(bytes).toEqual(ok(await write(file)));
+    const again = ok(await read(bytes, { compression, endian }));
+    expect(again.storageVersion).toBeUndefined();
+    expect(firstDifference(again.root, item)).toBeUndefined();
+  },
+);
+
 it.each([...detected, "deflate-raw"] as const)(
   "round-trips a Bedrock header in %s",
   async (compression) => {
