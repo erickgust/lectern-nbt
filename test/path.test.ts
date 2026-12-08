@@ -1,8 +1,16 @@
 import { fc, test } from "@fast-check/vitest";
 import { Float32, Int16, Int8 } from "nbtify";
 import { expect } from "vitest";
-import { check, decode, strict } from "../src/index.js";
-import { decoded, nbtify } from "./nbt.js";
+import {
+  check,
+  decode,
+  encode,
+  strict,
+  type Codec,
+  type Endian,
+  type NbtDocument,
+} from "../src/index.js";
+import { decoded, nbtify, ok, rootOf } from "./nbt.js";
 
 const sample = await nbtify({
   Name: "Steve ✓",
@@ -36,3 +44,37 @@ test.prop([mutation])("decode errors match the path walker", ({ codec, writes, e
   const checked = codec === undefined ? check(bytes) : check(bytes, codec);
   expect(result.ok ? undefined : result.error).toEqual(checked.ok ? undefined : checked.error);
 });
+
+const sampleDoc = decoded(sample);
+
+const variant = fc.record({
+  tree: fc.option(rootOf(fc.string()), { nil: undefined }),
+  endian: fc.constantFrom<Endian>("big", "little", "little-varint"),
+  nameless: fc.boolean(),
+  codec: fc.constantFrom("none", "inferred", "strict"),
+  writes: fc.array(fc.tuple(fc.nat(), fc.nat({ max: 255 })), { maxLength: 4 }),
+  cut: fc.option(fc.nat(), { nil: undefined }),
+});
+
+const codecFor = (doc: NbtDocument, kind: string): Codec | undefined => {
+  if (kind === "none") return undefined;
+  return kind === "strict" && doc.codec.tag === 10 ? strict(doc.codec) : doc.codec;
+};
+
+test.prop([variant])(
+  "check agrees with decode across endians, nameless roots and random trees",
+  async ({ tree, endian, nameless, codec, writes, cut }) => {
+    const doc = tree === undefined ? sampleDoc : decoded(await nbtify(tree));
+    const name = nameless ? undefined : doc.name;
+    const clean = ok(encode({ ...doc, name, endian }));
+    const bytes = clean.slice(0, cut === undefined ? clean.length : cut % (clean.length + 1));
+    for (const [at, value] of writes) bytes[at % Math.max(bytes.length, 1)] = value;
+    const expected = codecFor(doc, codec);
+    const options = { endian, nameless };
+    const result =
+      expected === undefined ? decode(bytes, options) : decode(bytes, expected, options);
+    const checked =
+      expected === undefined ? check(bytes, options) : check(bytes, expected, options);
+    expect(result.ok ? undefined : result.error).toEqual(checked.ok ? undefined : checked.error);
+  },
+);
