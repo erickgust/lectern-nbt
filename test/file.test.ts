@@ -164,13 +164,23 @@ function uncheckedInt(value: number): Int {
   return value;
 }
 
-it("rejects a storageVersion outside the int range", async () => {
+it("rejects a storageVersion outside the int range on a little-endian file", async () => {
   const file = ok(await read(new Uint8Array([10, 0, 0, 0])));
-  expect(await write({ ...file, storageVersion: uncheckedInt(2 ** 31) })).toEqual({
+  const little = { ...file, endian: "little" as const };
+  expect(await write({ ...little, storageVersion: uncheckedInt(2 ** 31) })).toEqual({
     ok: false,
     error: { kind: "OutOfRange", expected: "int", value: 2 ** 31, path: [] },
   });
 });
+
+it.each<Endian>(["big", "little-varint"])(
+  "ignores a storageVersion outside the int range on a %s file",
+  async (endian) => {
+    const file = { ...ok(await read(new Uint8Array([10, 0, 0, 0]))), endian };
+    const written = ok(await write({ ...file, storageVersion: uncheckedInt(2 ** 31) }));
+    expect(written).toEqual(ok(await write(file)));
+  },
+);
 
 const compressions: readonly Compression[] = ["gzip", "zlib", "none"];
 const endians: readonly Endian[] = ["big", "little", "little-varint"];

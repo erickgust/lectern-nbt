@@ -59,7 +59,7 @@ export async function write<C extends Codec>(
   file: NbtFile<C>,
 ): Promise<Result<Uint8Array, WriteError>> {
   const { storageVersion } = file;
-  if (storageVersion !== undefined && !isInt(storageVersion)) {
+  if (storageVersion !== undefined && file.endian === "little" && !isInt(storageVersion)) {
     return {
       ok: false,
       error: { kind: "OutOfRange", expected: "int", value: storageVersion, path: [] },
