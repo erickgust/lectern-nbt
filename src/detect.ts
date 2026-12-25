@@ -72,13 +72,20 @@ function plausibleVarint(bytes: Uint8Array): boolean {
 }
 
 function headerOf(bytes: Uint8Array): Int | undefined {
-  if (bytes.length < 8) return undefined;
+  const length = u16(bytes, 4, true) + u16(bytes, 6, true) * 0x1_0000;
+  if (bytes.length < 8 || length !== bytes.length - 8) return undefined;
+  if (!plausible(bytes.subarray(8), true)) return undefined;
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  if (view.getUint32(4, true) !== bytes.length - 8) return undefined;
-  return plausible(bytes.subarray(8), true) ? toBrand<Int>(view.getInt32(0, true)) : undefined;
+  return toBrand<Int>(view.getInt32(0, true));
+}
+
+function startsLittle(bytes: Uint8Array): boolean {
+  const firstLength = bytes[0] === 10 && u16(bytes, 1, false) === 0 ? 4 : 1;
+  return bytes[firstLength] !== 0 && bytes[firstLength + 1] === 0;
 }
 
 function endianOf(bytes: Uint8Array): Endian | undefined {
+  if (startsLittle(bytes) && plausible(bytes, true)) return "little";
   if (plausible(bytes, false)) return "big";
   if (plausible(bytes, true)) return "little";
   return plausibleVarint(bytes) ? "little-varint" : undefined;
