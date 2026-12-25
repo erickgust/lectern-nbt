@@ -182,6 +182,14 @@ it.each<[string, ParseError]>([
   expect(errorOf(text)).toEqual(error);
 });
 
+it.each([
+  ["digits", `${"1".repeat(200_000)}x`],
+  ["a fraction", `1.${"1".repeat(200_000)}x`],
+  ["an exponent", `1e${"1".repeat(200_000)}x`],
+])("rejects a malformed number with %s in linear time", (_name, text) => {
+  expect(errorOf(text)).toEqual({ kind: "InvalidSnbt", offset: 0, path: [] });
+});
+
 it("accepts 512 nested lists and rejects 513", () => {
   expect(parse("[".repeat(512) + "]".repeat(512)).ok).toBe(true);
   expect(errorOf("[".repeat(513) + "]".repeat(513))).toEqual({

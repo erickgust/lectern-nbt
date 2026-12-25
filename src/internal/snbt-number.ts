@@ -21,7 +21,7 @@ export class SnbtFailure extends Error {
 }
 
 const INTEGER = /^([-+]?[0-9]+)([bBsSlL]?)$/u;
-const DECIMAL = /^([-+]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][-+]?[0-9]+)?)([fFdD]?)$/u;
+const DECIMAL = /^([-+]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][-+]?[0-9]+)?)([fFdD]?)$/u;
 
 const INTEGER_TYPES: ReadonlyMap<string, { bits: number; name: TagName; codec: Codec }> = new Map([
   ["b", { bits: 8, name: "byte", codec: BYTE }],
