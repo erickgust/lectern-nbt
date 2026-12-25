@@ -179,10 +179,8 @@ export function createInference(): Inference {
 
   const mergeAll = (codecs: readonly Codec[]): Codec | undefined => {
     let distinct = [...new Set(codecs)];
-    if (distinct.every((codec) => codec.tag === 9)) {
-      const filled = distinct.filter((codec) => codec !== EMPTY_LIST);
-      if (filled.length > 0) distinct = filled;
-    }
+    const filled = distinct.filter((codec) => codec !== EMPTY_LIST);
+    if (filled.length > 0 && filled.every((codec) => "item" in codec)) distinct = filled;
     if (distinct.length <= 1) return distinct[0];
     const listCodecs = distinct.filter((codec): codec is ListCodec => "item" in codec);
     if (listCodecs.length === distinct.length) {

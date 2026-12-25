@@ -1,6 +1,20 @@
+import { fc, test } from "@fast-check/vitest";
 import { Int8 } from "nbtify";
 import { expect, it } from "vitest";
-import { decoded, fields, fixture, int32, itemOf, items, named, nbtify, root, utf } from "./nbt.js";
+import { encode, parse, stringify } from "../src/index.js";
+import {
+  decoded,
+  fields,
+  fixture,
+  int32,
+  itemOf,
+  items,
+  named,
+  nbtify,
+  ok,
+  root,
+  utf,
+} from "./nbt.js";
 
 const compound = (...entries: (readonly [string, object, boolean])[]): object => ({
   tag: 10,
@@ -92,6 +106,42 @@ it("treats empty lists as compatible with any list", () => {
     root(...named(9, "L", 9, ...int32(2), 0, ...int32(0), 3, ...int32(1), ...int32(5))),
   );
   expect(doc.codec).toEqual(compound(["L", { tag: 9, item: { tag: 9, item: { tag: 3 } } }, false]));
+});
+
+it("falls back per element when an empty list sits beside a mixed list", () => {
+  const mixed = [9, ...int32(2), 1, ...int32(1), 7, 8, ...int32(1), ...utf("x")];
+  const bytes = root(...named(9, "L", 9, ...int32(2), 0, ...int32(0), ...mixed));
+  const doc = decoded(bytes);
+  const lists = [
+    { tag: 9, items: [] },
+    {
+      tag: 9,
+      items: [
+        { tag: 9, item: { tag: 1 } },
+        { tag: 9, item: { tag: 8 } },
+      ],
+    },
+  ];
+  expect(doc.codec).toEqual(compound(["L", { tag: 9, items: lists }, false]));
+  expect(ok(encode(doc))).toEqual(bytes);
+});
+
+const listOfTexts = (item: fc.Arbitrary<string>): fc.Arbitrary<string> =>
+  fc.array(item, { maxLength: 3 }).map((texts) => `[${texts.join(",")}]`);
+
+const { list: listText } = fc.letrec<{ list: string }>((tie) => ({
+  list: fc.oneof(
+    { maxDepth: 4 },
+    fc.constantFrom("[]", "[1b]", "[2s]", '["x"]'),
+    listOfTexts(tie("list")),
+    listOfTexts(tie("list").map((text) => `{a:${text}}`)),
+  ),
+}));
+
+test.prop([listText])("infers a codec that fits the lists it came from", (text) => {
+  const tree = ok(parse(text));
+  expect(ok(stringify(tree))).toBe(text);
+  expect(ok(parse(text, tree.codec)).root).toEqual(tree.root);
 });
 
 it("infers an empty list of any element type as an empty mixed list", () => {
