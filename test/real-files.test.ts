@@ -1,7 +1,17 @@
 import { readFileSync } from "node:fs";
 import { read as nbtifyRead } from "nbtify";
 import { expect, it } from "vitest";
-import { check, compound, decompress, double, list, read, write } from "../src/index.js";
+import {
+  byte,
+  check,
+  compound,
+  decompress,
+  double,
+  list,
+  read,
+  string,
+  write,
+} from "../src/index.js";
 import { firstDifference, ok, unwrap } from "./nbt.js";
 
 const real = (name: string): Uint8Array =>
@@ -71,6 +81,12 @@ it("keeps a NaN double and writes an empty Byte list back as End", async () => {
   const changed = [...original.keys()].filter((i) => original[i] !== written[i]);
   expect(changed).toEqual([213]);
   expect([original[213], written[213]]).toEqual([1, 0]);
+});
+
+it("reads an empty Byte list as an empty list of items", async () => {
+  const Player = compound({ Inventory: list(compound({ id: string, Count: byte })) });
+  const file = ok(await read(real("Player-nan-value.dat"), Player));
+  expect(file.root.Inventory).toEqual([]);
 });
 
 const withHeader = (version: number, body: Uint8Array): Uint8Array => {

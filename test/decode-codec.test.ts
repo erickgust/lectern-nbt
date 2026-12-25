@@ -3,6 +3,7 @@ import { Float32, Int16, Int8 } from "nbtify";
 import { expect, it } from "vitest";
 import {
   byte,
+  check,
   compound,
   decode,
   double,
@@ -44,6 +45,12 @@ it("returns the given codec when the file has no extra keys", async () => {
 
 it("accepts an empty End-typed list for any list codec", async () => {
   expect(decodedWith(await nbtify({ ...player, Inventory: [] }), Player).codec).toBe(Player);
+});
+
+it("accepts an empty list of another item type for any list codec", () => {
+  const bytes = root(...named(3, "a", ...int32(1)), ...named(9, "l", 3, ...int32(0)));
+  expect(decodedWith(bytes, Small).codec).toBe(Small);
+  expect(check(bytes, Small).ok).toBe(true);
 });
 
 it("keeps extra keys in the root and appends them to the codec", async () => {
@@ -115,7 +122,7 @@ it.each([
   [
     "a list with another item tag",
     Small,
-    root(...named(3, "a", ...int32(1)), ...named(9, "l", 3, ...int32(0))),
+    root(...named(3, "a", ...int32(1)), ...named(9, "l", 3, ...int32(1), ...int32(0))),
     { kind: "TagMismatch", expected: "byte", found: "int", offset: 15, path: ["l"] },
   ],
   [

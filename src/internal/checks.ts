@@ -45,7 +45,7 @@ export function expectTag(expected: number, found: number, offset: number): void
 }
 
 export function expectItem(item: Codec, type: number, length: number, offset: number): void {
-  if (type !== 0 || length !== 0) expectTag(item.tag, type, offset);
+  if (length !== 0) expectTag(item.tag, type, offset);
 }
 
 export type Indexes = Map<CompoundCodec, Map<string, number>>;
