@@ -3,7 +3,7 @@ import { write as nbtifyWrite } from "nbtify";
 import { Readable } from "node:stream";
 import { buffer } from "node:stream/consumers";
 import { createGzip, deflateRawSync, deflateSync, gzipSync } from "node:zlib";
-import { expect, it } from "vitest";
+import { expect, it, onTestFinished, vi } from "vitest";
 import {
   byte,
   compound,
@@ -32,6 +32,23 @@ const writeNameless = async (endian: Endian, compression: Compression): Promise<
 it.each<Compression>(["gzip", "zlib", "deflate-raw", "none"])(
   "round-trips %s through compress and decompress",
   async (compression) => {
+    const packed = ok(await compress(entities, compression));
+    const unpacked = ok(await decompress(packed, compression));
+    expect(Buffer.from(unpacked).equals(Buffer.from(entities))).toBe(true);
+  },
+);
+
+it.each<Compression>(["gzip", "zlib", "deflate-raw"])(
+  "round-trips %s where streams aren't async iterable",
+  async (compression) => {
+    const iterate = vi
+      .spyOn(ReadableStream.prototype, Symbol.asyncIterator)
+      .mockImplementation(() => {
+        throw new TypeError("not async iterable");
+      });
+    onTestFinished(() => {
+      iterate.mockRestore();
+    });
     const packed = ok(await compress(entities, compression));
     const unpacked = ok(await decompress(packed, compression));
     expect(Buffer.from(unpacked).equals(Buffer.from(entities))).toBe(true);

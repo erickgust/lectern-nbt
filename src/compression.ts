@@ -34,10 +34,18 @@ async function pipe(
   written.catch(() => false);
   const chunks: Uint8Array[] = [];
   let size = 0;
-  for await (const chunk of stream.readable) {
-    size += chunk.byteLength;
+  const collector = new WritableStream<Uint8Array>({
+    write(chunk) {
+      size += chunk.byteLength;
+      if (size > maxSize) throw new RangeError("Output exceeds maxSize");
+      chunks.push(chunk);
+    },
+  });
+  try {
+    await stream.readable.pipeTo(collector);
+  } catch (error) {
     if (size > maxSize) return undefined;
-    chunks.push(chunk);
+    throw error;
   }
   await written;
   const result = new Uint8Array(size);
