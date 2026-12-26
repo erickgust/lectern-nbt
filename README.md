@@ -203,6 +203,7 @@ Errors `parse` finds by checking against a codec have no `offset`.
 
 - Writing directly into a decoded typed array wraps out-of-range values silently, because TypeScript has no read-only typed arrays.
 - A float or double `NaN` may lose its payload bits in a round trip.
+- `maxSize` limits the decompressed bytes, not memory. Decoding a crafted file can take over 100 times its decompressed size, so set `maxSize` to a few MiB for files you don't trust.
 - Round trips are byte-exact when the compounds in a list share key order and empty lists are End-typed, which is how Minecraft writes files. The data is always equal, but a list element whose keys were in another order comes back in the merged codec's order.
 - `parse` accepts the classic SNBT grammar plus the 1.21.5 string escapes. It rejects hex, binary and underscore numbers, signedness suffixes like `1ub`, `bool()` and `uuid()`, `\N{...}` escapes, and lists of mixed types.
 - `stringify` can't write NaN or infinite floats and doubles.
