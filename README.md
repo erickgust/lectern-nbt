@@ -238,13 +238,13 @@ What a web app ships, by what it imports, minified with rolldown 1.2.19 and gzip
 
 | Imports                                        | Minified | Gzipped |
 | ---------------------------------------------- | -------- | ------- |
-| everything                                     | 32.9 kB  | 11.7 kB |
-| `read`                                         | 14.6 kB  | 5.5 kB  |
-| `read`, `write`                                | 19.7 kB  | 7.2 kB  |
-| `read`, `write`, codec builders, `formatError` | 21.7 kB  | 7.9 kB  |
+| everything                                     | 33.1 kB  | 11.9 kB |
+| `read`                                         | 14.7 kB  | 5.6 kB  |
+| `read`, `write`                                | 19.9 kB  | 7.3 kB  |
+| `read`, `write`, codec builders, `formatError` | 21.9 kB  | 8.1 kB  |
 | `decode`                                       | 11.0 kB  | 4.3 kB  |
 | `check`                                        | 7.2 kB   | 3.1 kB  |
-| `parse`, `stringify`                           | 21.9 kB  | 8.1 kB  |
+| `parse`, `stringify`                           | 22.0 kB  | 8.1 kB  |
 
 ## Compared with other libraries
 
