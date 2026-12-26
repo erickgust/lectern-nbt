@@ -174,6 +174,32 @@ it("merges many list compounds with unique keys in linear time", () => {
   expect(merged.every(([, , optional]) => optional)).toBe(true);
 });
 
+const narrow = (level: number): number[] => [
+  ...Array.from({ length: level - 1 }, () => [9, ...int32(1)]).flat(),
+  10,
+  ...int32(1),
+  ...named(1, `x${level}`, 1),
+  0,
+];
+
+const repetitive = (keys: number, levels: number): Uint8Array => {
+  const lists = Array.from({ length: levels }, (_, i) => [9, ...int32(2), ...narrow(levels - i)]);
+  const compounds = Array.from({ length: keys }, (_, i) => [...named(1, `k${i}`, 1), 0]);
+  return new Uint8Array([[9, 0, 0], ...lists, [10, ...int32(keys)], ...compounds].flat());
+};
+
+it("merges nested lists that repeat few keys", () => {
+  expect(items(decoded(repetitive(20, 3)).codec)).toEqual([]);
+});
+
+it("falls back per element when nested lists repeat many keys at every level", () => {
+  const bytes = repetitive(2000, 100);
+  const doc = decoded(bytes);
+  expect(items(doc.codec)).toHaveLength(2);
+  expect(Buffer.from(ok(encode(doc))).equals(Buffer.from(bytes))).toBe(true);
+  expect(items(ok(parse(ok(stringify(doc)))).codec)).toHaveLength(2);
+});
+
 it("merges unique keys nested one compound deep in linear time", () => {
   const merged = fields(itemOf(fields(decoded(wide(80_000, nested)).codec)[0]?.[1]));
   expect(fields(merged[0]?.[1])).toHaveLength(80_000);

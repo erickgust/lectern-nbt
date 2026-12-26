@@ -134,9 +134,10 @@ function strictIf(strict: boolean, codec: CompoundCodec): CompoundCodec {
   return strict ? { ...codec, strict } : codec;
 }
 
-export function createInference(): Inference {
+export function createInference(maxMergedKeys: number): Inference {
   const root = node("", EMPTY_LIST, false);
   const lists = new Map<Codec, ListCodec>();
+  let mergedKeys = 0;
 
   const listOf = (item: Codec): ListCodec => {
     let codec = lists.get(item);
@@ -151,6 +152,8 @@ export function createInference(): Inference {
     find(shape, key, codec, optional) ?? add(shape, key, codec, optional);
 
   const mergeCompounds = (compounds: readonly CompoundCodec[]): Codec | undefined => {
+    for (const compound of compounds) mergedKeys += compound.keys.length;
+    if (mergedKeys > maxMergedKeys) return undefined;
     const keys = new Map<string, { codecs: Codec[]; optional: boolean }>();
     for (const { keys: names, codecs, optionals } of compounds) {
       for (const [i, key] of names.entries()) {

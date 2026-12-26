@@ -96,7 +96,7 @@ export function readTree(
   const int = varint ? varintInt : fixedInt;
   const long = varint ? varintLong : fixedLong;
   const swap = little !== HOST_LITTLE;
-  const inference = createInference();
+  const inference = createInference(bytes.length);
   const { root: emptyShape, find, add, compoundOf, listOf, listOfEach, resolve } = inference;
   const indexes: Indexes = new Map();
   let pos = 0;

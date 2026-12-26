@@ -50,7 +50,7 @@ function arrayElementTag(prefix: string): number {
 }
 
 export function parseSnbt(text: string): SnbtTree {
-  const inference = createInference();
+  const inference = createInference(text.length);
   const path: (string | number)[] = [];
   let pos = 0;
   let depth = 0;
